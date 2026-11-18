@@ -1,0 +1,143 @@
+[
+  {
+    "id": 1,
+    "slug": "airport-transfers",
+    "title": "Airport Transfers",
+    "serviceParam": "Airport Transportation",
+    "category": "Airport",
+    "price_display": "Starting from $195",
+    "hourly_rate": 115.0,
+    "description": "Flawless arrivals and timely departures for all major regional commercial hubs including MDT, PHL, JFK, LGA, and EWR, as well as private aviation FBOs. Your chauffeur monitors flight radar, provides inside baggage-claim meet and greet, and handles all luggage with white-glove care.",
+    "benefits": [
+      "Curbside or inside baggage-claim meet and greet with executive placard",
+      "Complimentary 45-minute flight delay grace period for commercial flights",
+      "Live FlightAware radar flight monitoring for automatic schedule adjustments",
+      "Full assistance with luggage directly to your vehicle's cargo hold"
+    ],
+    "image": "/images/custom/service-airport.jpg",
+    "featured": true,
+    "is_active": true,
+    "display_order": 1
+  },
+  {
+    "id": 2,
+    "slug": "corporate-transportation",
+    "title": "Corporate Transportation",
+    "serviceParam": "Corporate & Executive Travel",
+    "category": "Executive",
+    "price_display": "Starting from $225",
+    "hourly_rate": 125.0,
+    "description": "Engineered specifically for C-suite executives, board members, and visiting corporate delegations requiring seamless punctuality, mobile office productivity, and absolute discretion between meetings, headquarters, and financial districts.",
+    "benefits": [
+      "Strict non-disclosure standards for confidential business conversations",
+      "Quiet acoustic cabins equipped with high-speed charging and in-cabin Wi-Fi",
+      "Multi-stop corporate roadshow coordination and itinerary management",
+      "Direct corporate billing accounts with consolidated travel reporting"
+    ],
+    "image": "/images/custom/service-corporate.jpg",
+    "featured": true,
+    "is_active": true,
+    "display_order": 2
+  },
+  {
+    "id": 3,
+    "slug": "private-chauffeur",
+    "title": "Private Chauffeur Service",
+    "serviceParam": "Private Hourly Chauffeur",
+    "category": "Hourly",
+    "price_display": "$115/hour (3 hr minimum)",
+    "hourly_rate": 115.0,
+    "description": "Dedicated as-directed hourly service with an immaculate luxury vehicle and professional chauffeur on continuous standby. Depart at your leisure, alter stops dynamically, and experience complete flexibility without parking concerns or rideshare delays.",
+    "benefits": [
+      "Chauffeur and vehicle remain exclusively dedicated on-site throughout your booking",
+      "Unlimited spontaneous stops within your reserved hourly charter window",
+      "Eliminates parking headaches, garage walks, and rideshare surge pricing",
+      "Ideal for multi-meeting business schedules, high-end shopping, and evening dining"
+    ],
+    "image": "/images/custom/service-chauffeur.jpg",
+    "featured": true,
+    "is_active": true,
+    "display_order": 3
+  },
+  {
+    "id": 4,
+    "slug": "hotel-transfers",
+    "title": "Hotel Transfers",
+    "serviceParam": "Corporate & Executive Travel",
+    "category": "Hospitality",
+    "price_display": "Starting from $185",
+    "hourly_rate": 115.0,
+    "description": "Seamless door-to-door transportation connecting five-star resorts, premier hotels, and executive corporate residences. From The Hotel Hershey and Center City Philadelphia luxury properties to Manhattan landmark hotels, we ensure arrivals of distinction.",
+    "benefits": [
+      "Direct coordinated curbside pickup with hotel front desk and bell concierges",
+      "Executive luggage handling from lobby to vehicle trunk",
+      "Smooth intercity hotel-to-headquarters and hotel-to-airport transfers",
+      "Pre-conditioned climate controls tailored to your preference"
+    ],
+    "image": "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=85",
+    "featured": false,
+    "is_active": true,
+    "display_order": 4
+  },
+  {
+    "id": 5,
+    "slug": "weddings",
+    "title": "Weddings",
+    "serviceParam": "Special Events Transportation",
+    "category": "Ceremony",
+    "price_display": "Custom wedding package",
+    "hourly_rate": 145.0,
+    "description": "Graceful elegance and impeccable presentation for your most cherished celebration. From the bridal party and groomsmen to VIP family members and couple send-offs, our pristine fleet provides timeless photography and peaceful journeys on your special day.",
+    "benefits": [
+      "Flawlessly detailed luxury sedans, SUVs, and Executive Jet Sprinters",
+      "Courteous chauffeurs in formal executive black attire",
+      "Synchronized schedule coordination with wedding planners and photographers",
+      "Red-carpet staging, chilled sparkling water, and bridal dress assistance"
+    ],
+    "image": "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=85",
+    "featured": true,
+    "is_active": true,
+    "display_order": 5
+  },
+  {
+    "id": 6,
+    "slug": "special-events",
+    "title": "Special Events & Galas",
+    "serviceParam": "Special Events Transportation",
+    "category": "Events",
+    "price_display": "Starting from $250",
+    "hourly_rate": 135.0,
+    "description": "Red-carpet arrivals for milestone galas, charity balls, theatrical openings, sporting championships, and high-profile private celebrations. Arrive refreshed and make an unforgettable statement without traffic or parking stress.",
+    "benefits": [
+      "Guaranteed priority venue drop-off and staged curbside departures",
+      "Spacious group transportation for up to 14 guests in Executive Jet Sprinters",
+      "In-cabin media, Bluetooth surround audio, and ambient lighting",
+      "Round-trip standby service ensuring immediate departure when you're ready"
+    ],
+    "image": "/images/custom/service-events.jpg",
+    "featured": false,
+    "is_active": true,
+    "display_order": 6
+  },
+  {
+    "id": 7,
+    "slug": "long-distance",
+    "title": "Long-Distance Travel",
+    "serviceParam": "Corporate & Executive Travel",
+    "category": "Intercity",
+    "price_display": "Custom quote per route",
+    "hourly_rate": 125.0,
+    "description": "Private, comfortable intercity ground travel connecting Pennsylvania directly with New York City, New Jersey, Washington D.C., and Maryland. Skip crowded Amtrak trains, airport security queues, and regional flight cancellations in total private comfort.",
+    "benefits": [
+      "Non-stop point-to-point transit on your exact schedule with zero layovers",
+      "Ergonomic Nappa leather seating designed for fatigue-free extended road travel",
+      "Full productivity cabin with Wi-Fi, 110V power, and acoustic noise insulation",
+      "Custom rest-stop and dining preferences coordinated with your chauffeur"
+    ],
+    "image": "/images/custom/fleet-escalade-front.jpg",
+    "featured": true,
+    "is_active": true,
+    "display_order": 7
+  }
+]
+

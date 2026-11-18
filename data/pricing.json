@@ -1,0 +1,87 @@
+[
+  {
+    "id": 1,
+    "item_type": "vehicle",
+    "item_id": 1,
+    "title": "Executive Luxury Sedan",
+    "base_rate": 195.0,
+    "hourly_rate": 115.0,
+    "minimum_hours": 3,
+    "display_text": "$115/hr or starting from $195",
+    "custom_quote_note": "Includes chauffeur, fuel, and standard tolls.",
+    "is_visible": true
+  },
+  {
+    "id": 2,
+    "item_type": "vehicle",
+    "item_id": 2,
+    "title": "Executive Luxury SUV",
+    "base_rate": 265.0,
+    "hourly_rate": 145.0,
+    "minimum_hours": 3,
+    "display_text": "$145/hr or starting from $265",
+    "custom_quote_note": "Extended wheelbase for up to 6 passengers with luggage.",
+    "is_visible": true
+  },
+  {
+    "id": 3,
+    "item_type": "vehicle",
+    "item_id": 3,
+    "title": "Executive Jet Sprinter",
+    "base_rate": 450.0,
+    "hourly_rate": 195.0,
+    "minimum_hours": 4,
+    "display_text": "$195/hr or starting from $450",
+    "custom_quote_note": "Full standing height cabin with executive presentation media.",
+    "is_visible": true
+  },
+  {
+    "id": 4,
+    "item_type": "vehicle",
+    "item_id": 4,
+    "title": "Executive Stretch Limousine",
+    "base_rate": 350.0,
+    "hourly_rate": 165.0,
+    "minimum_hours": 4,
+    "display_text": "$165/hr or starting from $350",
+    "custom_quote_note": "Lincoln Presidential stretch with glassware bar and starlight ceiling.",
+    "is_visible": true
+  },
+  {
+    "id": 5,
+    "item_type": "service",
+    "item_id": 1,
+    "title": "Airport Transfers (MDT / PHL / EWR / JFK / LGA)",
+    "base_rate": 195.0,
+    "hourly_rate": null,
+    "minimum_hours": null,
+    "display_text": "Starting from $195 (All-inclusive point-to-point)",
+    "custom_quote_note": "Includes 45-minute flight delay grace period and baggage assistance.",
+    "is_visible": true
+  },
+  {
+    "id": 6,
+    "item_type": "service",
+    "item_id": 2,
+    "title": "Corporate Transportation & Roadshows",
+    "base_rate": 225.0,
+    "hourly_rate": 125.0,
+    "minimum_hours": 3,
+    "display_text": "Starting from $225 or $125/hr as-directed",
+    "custom_quote_note": "Confidential, NDA-compliant executive travel with Wi-Fi.",
+    "is_visible": true
+  },
+  {
+    "id": 7,
+    "item_type": "service",
+    "item_id": 5,
+    "title": "Wedding & Celebration Packages",
+    "base_rate": 550.0,
+    "hourly_rate": 165.0,
+    "minimum_hours": 4,
+    "display_text": "Custom wedding packages from $550",
+    "custom_quote_note": "Includes red-carpet treatment, sparkling water, and multiple photo stops.",
+    "is_visible": true
+  }
+]
+

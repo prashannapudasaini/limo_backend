@@ -1,0 +1,115 @@
+[
+  {
+    "id": 1,
+    "name": "Executive Luxury Sedan",
+    "subtitle": "Mercedes-Benz S-Class / Cadillac CT6",
+    "category": "Sedan",
+    "passengers": 3,
+    "luggage": 3,
+    "base_rate": 195.0,
+    "hourly_rate": 115.0,
+    "price_display": "$115/hr or from $195",
+    "image": "/images/custom/fleet-sedan.jpg",
+    "gallery": [
+      "/images/custom/fleet-sedan.jpg",
+      "/images/custom/why-passenger.jpg"
+    ],
+    "description": "The gold standard of executive mobility. Engineered for corporate executives, solo travelers, and couples who require acoustic quietness, handcrafted leather seating, and seamless mobile connectivity for work or rest.",
+    "features": [
+      "Acoustic noise-insulated double glazing",
+      "Handcrafted Nappa leather reclining seating",
+      "Individual dual-zone rear climate controls",
+      "Complimentary high-speed in-cabin Wi-Fi",
+      "Fast USB-C and 110V laptop power ports",
+      "Chilled bottled spring water & executive amenities"
+    ],
+    "featured": true,
+    "is_active": true,
+    "display_order": 1
+  },
+  {
+    "id": 2,
+    "name": "Executive Luxury SUV",
+    "subtitle": "Cadillac Escalade ESV / Lincoln Navigator L",
+    "category": "SUV",
+    "passengers": 6,
+    "luggage": 6,
+    "base_rate": 265.0,
+    "hourly_rate": 145.0,
+    "price_display": "$145/hr or from $265",
+    "image": "/images/custom/fleet-suv.jpg",
+    "gallery": [
+      "/images/custom/fleet-suv.jpg",
+      "/images/custom/fleet-escalade-front.jpg"
+    ],
+    "description": "Commanding road authority and opulent first-class comfort. Boasting an extended wheelbase for massive luggage capacity, captain recliners, and panoramic visibility for corporate delegations and airport transfers.",
+    "features": [
+      "Extended wheelbase with maximum luggage capacity",
+      "Second-row heated & ventilated captain chairs",
+      "Panoramic glass roof with power privacy blinds",
+      "Intelligent all-wheel drive for all-weather traction",
+      "Bespoke multi-color ambient interior illumination",
+      "Ample space for 6 standard suitcases & carry-ons"
+    ],
+    "featured": true,
+    "is_active": true,
+    "display_order": 2
+  },
+  {
+    "id": 3,
+    "name": "Executive Jet Sprinter",
+    "subtitle": "Custom Executive Jet-Class Cabin (Up to 14 Passengers)",
+    "category": "Executive Van",
+    "passengers": 14,
+    "luggage": 12,
+    "base_rate": 450.0,
+    "hourly_rate": 195.0,
+    "price_display": "$195/hr or from $450",
+    "image": "/images/custom/service-chauffeur.jpg",
+    "gallery": [
+      "/images/custom/service-chauffeur.jpg",
+      "/images/custom/why-passenger.jpg"
+    ],
+    "description": "A private jet cabin on wheels. Tailored for corporate board roadshows, executive delegations, and discerning group itineraries requiring full standing height, worktables, and unmatched luxury.",
+    "features": [
+      "Full 6'4\" standing headroom cabin",
+      "Hand-stitched leather captain recliners",
+      "Retractable executive worktables for laptops",
+      "43-inch 4K Smart Media Monitor with HDMI presentation",
+      "Substantial dedicated rear luggage hold",
+      "Full privacy partition & enhanced acoustic isolation"
+    ],
+    "featured": true,
+    "is_active": true,
+    "display_order": 3
+  },
+  {
+    "id": 4,
+    "name": "Executive Stretch Limousine",
+    "subtitle": "Lincoln Presidential Stretch (Up to 8-10 Passengers)",
+    "category": "Limousine",
+    "passengers": 10,
+    "luggage": 6,
+    "base_rate": 350.0,
+    "hourly_rate": 165.0,
+    "price_display": "$165/hr or from $350",
+    "image": "/images/custom/hero-jet-limo.jpg",
+    "gallery": [
+      "/images/custom/hero-jet-limo.jpg",
+      "/images/custom/service-events.jpg"
+    ],
+    "description": "Timeless elegance and celebratory prestige. Tailored for milestone galas, black-tie celebrations, weddings, and high-profile VIP arrivals where an unforgettable entrance is paramount.",
+    "features": [
+      "Custom J-lounge seating in fine stitched leather",
+      "Chilled glassware console & executive beverage bar",
+      "Fiber-optic starlight ceiling with ambient dimming",
+      "Premium Bluetooth surround acoustic sound system",
+      "Deep tinted security glass for complete passenger privacy",
+      "Full chauffeur privacy partition"
+    ],
+    "featured": false,
+    "is_active": true,
+    "display_order": 4
+  }
+]
+

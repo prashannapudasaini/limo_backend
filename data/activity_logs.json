@@ -1,0 +1,101 @@
+[
+  {
+    "id": 1794477388459,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Booking Status Changed",
+    "details": "EEL-2026-44272 moved from \"New Request\" to \"Under Review\"",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:56:28.459Z"
+  },
+  {
+    "id": 1794477378916,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Admin Login",
+    "details": "Successful login for admin@everestlimo.com",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:56:18.916Z"
+  },
+  {
+    "id": 1794477332464,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "New Booking Request",
+    "details": "Client: prashanna pudasaini (EEL-2026-44272)",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:55:32.464Z"
+  },
+  {
+    "id": 1794475466273,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Booking Status Changed",
+    "details": "EEL-2026-88120 moved from \"Confirmed\" to \"Under Review\"",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:24:26.273Z"
+  },
+  {
+    "id": 1794475131999,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Booking Status Changed",
+    "details": "EEL-2026-29338 moved from \"Under Review\" to \"Confirmed\"",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:18:51.999Z"
+  },
+  {
+    "id": 1794475125683,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Booking Status Changed",
+    "details": "EEL-2026-88120 moved from \"New Request\" to \"Confirmed\"",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:18:45.683Z"
+  },
+  {
+    "id": 1794475122938,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Booking Status Changed",
+    "details": "EEL-2026-92401 moved from \"Quote Sent\" to \"Confirmed\"",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T09:18:42.938Z"
+  },
+  {
+    "id": 1794473973223,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Booking Deleted",
+    "details": "Removed booking EEL-2026-41165",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T08:59:33.223Z"
+  },
+  {
+    "id": 1,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Admin Login",
+    "details": "Authenticated via secure credentials.",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T14:15:00Z"
+  },
+  {
+    "id": 2,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Status Update",
+    "details": "Updated booking EEL-2026-29338 status to 'Under Review'",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T14:10:00Z"
+  },
+  {
+    "id": 3,
+    "user_email": "admin@everestlimo.com",
+    "user_name": "Executive Dispatch Administrator",
+    "action": "Pricing Review",
+    "details": "Verified all-inclusive vehicle displayed rates for Q4 2026",
+    "ip_address": "127.0.0.1",
+    "created_at": "2026-11-12T13:45:00Z"
+  }
+]

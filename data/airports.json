@@ -1,0 +1,81 @@
+[
+  {
+    "id": 1,
+    "code": "MDT",
+    "name": "Harrisburg International Airport",
+    "city": "Harrisburg, PA",
+    "hubType": "Primary Regional Hub",
+    "serviceDetails": "Direct executive sedan and SUV service connecting Harrisburg, Hershey, Lancaster, York, and the State Capitol. Full FBO support for AvFlight and private arrivals.",
+    "pickupInfo": "Curbside staging or inside baggage claim meet-and-greet with executive digital name placard.",
+    "dropoffInfo": "Direct terminal drop-off right outside airline ticketing counters with immediate luggage unloading.",
+    "image": "/images/custom/service-airport.jpg",
+    "is_active": true,
+    "display_order": 1
+  },
+  {
+    "id": 2,
+    "code": "PHL",
+    "name": "Philadelphia International Airport",
+    "city": "Philadelphia, PA",
+    "hubType": "Commercial & International Gateway",
+    "serviceDetails": "Serving Terminals A through F and Atlantic Aviation private FBO. Point-to-point non-stop transfers between Central PA, Philadelphia Center City, and South Jersey.",
+    "pickupInfo": "Baggage claim meet-and-greet or pre-arranged limousine lane pickup outside designated baggage claim zones.",
+    "dropoffInfo": "Expedited upper-level departures ramp drop-off adjacent to your carrier's check-in gates.",
+    "image": "/images/custom/airport-tarmac.jpg",
+    "is_active": true,
+    "display_order": 2
+  },
+  {
+    "id": 3,
+    "code": "JFK",
+    "name": "John F. Kennedy International Airport",
+    "city": "Queens, New York",
+    "hubType": "Global International Hub",
+    "serviceDetails": "Interstate long-distance transfers connecting Pennsylvania directly to JFK's international terminals. Pre-arranged limousine permits for smooth staging.",
+    "pickupInfo": "Driver staged in commercial holding lot, dispatched to curbside pickup zone the moment you clear customs and retrieve luggage.",
+    "dropoffInfo": "Front-row terminal curbside departure drop-off tailored to your airline terminal (Terminals 1, 4, 5, 7, or 8).",
+    "image": "/images/custom/hero-jet-limo.jpg",
+    "is_active": true,
+    "display_order": 3
+  },
+  {
+    "id": 4,
+    "code": "LGA",
+    "name": "LaGuardia Airport",
+    "city": "Queens, New York",
+    "hubType": "Domestic Business Gateway",
+    "serviceDetails": "Serving modernized Terminals A, B, and C. Quiet, stress-free road travel between New York financial centers and Pennsylvania corporate offices.",
+    "pickupInfo": "Terminal B and C dedicated limousine staging facilities with prompt meet-up coordination via SMS or phone.",
+    "dropoffInfo": "Direct drop-off at departure gates with driver baggage retrieval and curbside assistance.",
+    "image": "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=85",
+    "is_active": true,
+    "display_order": 4
+  },
+  {
+    "id": 5,
+    "code": "EWR",
+    "name": "Newark Liberty International Airport",
+    "city": "Newark, New Jersey",
+    "hubType": "Tri-State Transit Hub",
+    "serviceDetails": "Serving Terminals A, B, and C as well as Signature Flight Support FBO. Direct transit along the I-78 and I-95 corridors without train transfers.",
+    "pickupInfo": "Inside arrivals hall greeting or fast-track ground transportation curbside passenger pickup.",
+    "dropoffInfo": "Level 3 departure curbside positioning for rapid security access and luggage transfer.",
+    "image": "/images/custom/fleet-suv.jpg",
+    "is_active": true,
+    "display_order": 5
+  },
+  {
+    "id": 6,
+    "code": "BWI",
+    "name": "Baltimore/Washington International",
+    "city": "Baltimore, MD",
+    "hubType": "Mid-Atlantic Regional Connection",
+    "serviceDetails": "Serving Central Pennsylvania travelers departing or arriving through BWI Thurgood Marshall Airport and Signature Flight Support.",
+    "pickupInfo": "Lower level baggage claim passenger loading zones with active flight coordination.",
+    "dropoffInfo": "Upper level departures roadway with swift unloading directly at ticketing.",
+    "image": "/images/custom/fleet-sedan.jpg",
+    "is_active": true,
+    "display_order": 6
+  }
+]
+

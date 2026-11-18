@@ -1,0 +1,215 @@
+[
+  {
+    "id": "home",
+    "name": "Home Page",
+    "slug": "/",
+    "title": "Luxury Travel, Redefined | Everest Executive Limo LLC",
+    "meta_description": "Premium chauffeur services for business, leisure, and special occasions. Travel in comfort, arrive in style across PA, NY, NJ, and Washington D.C.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "EVEREST EXECUTIVE LIMO",
+        "title": "Luxury Travel,",
+        "highlight": "Redefined.",
+        "description": "Premium chauffeur services for business, leisure, and special occasions. Travel in comfort, arrive in style.",
+        "primary_cta_text": "Book Your Ride",
+        "primary_cta_link": "/book-now",
+        "secondary_cta_text": "Explore Our Fleet",
+        "secondary_cta_link": "/fleet",
+        "background_image": "/images/custom/hero-jet-limo.jpg"
+      },
+      "services_preview": {
+        "eyebrow": "OUR SERVICES",
+        "title": "Exceptional Transportation",
+        "highlight": "for Every Occasion",
+        "description": "From commercial and private airport transfers to corporate leadership travel and gala celebrations, we deliver an uncompromised standard of punctuality, privacy, and luxury.",
+        "cta_text": "View All 7 Services",
+        "cta_link": "/services"
+      },
+      "fleet_preview": {
+        "eyebrow": "OUR FLEET",
+        "title": "Travel in a Class of Its Own",
+        "description": "Our fleet of premium executive vehicles delivers the perfect combination of luxury, comfort, and uncompromising reliability.",
+        "cta_text": "Explore Our Fleet",
+        "cta_link": "/fleet"
+      },
+      "why_choose": {
+        "eyebrow": "WHY CHOOSE EVEREST",
+        "title": "More Than a Ride —",
+        "highlight": "A Premium Experience",
+        "description": "We are committed to providing a superior travel experience with professional chauffeurs, an immaculate luxury fleet, and an unwavering focus on your comfort and peace of mind."
+      }
+    }
+  },
+  {
+    "id": "about",
+    "name": "About Us",
+    "slug": "/about",
+    "title": "About Us | Driven by Excellence, Defined by Comfort",
+    "meta_description": "Learn about Everest Executive Limo LLC, our professional chauffeur standards, mission, and commitment to luxury ground transportation.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "ABOUT EVEREST",
+        "title": "Driven by Excellence. Defined by Comfort.",
+        "subtitle": "Discover a more refined approach to executive ground transportation.",
+        "background_image": "/images/custom/hero-jet-limo.jpg"
+      },
+      "story": {
+        "eyebrow": "OUR STORY",
+        "title": "More Than Transportation. An Experience.",
+        "paragraph_1": "Everest Executive Limo LLC was created to bring calm, precision, and sophistication to executive ground travel. We believe ground transportation should never feel transactional; it should be a seamless continuation of your professional standards and personal comfort.",
+        "paragraph_2": "Based in Pennsylvania and serving the entire Mid-Atlantic corridor — including New York, New Jersey, and Washington D.C. — we specialize in high-touch airport transfers, corporate roadshows, and private charters where punctuality, discretion, and vehicle cleanliness are paramount."
+      },
+      "mission": {
+        "quote": "To deliver comfortable, dependable, and meticulously planned executive transportation that honors our clients' time, safeguards their peace of mind, and sets an uncompromised benchmark for luxury chauffeur service."
+      }
+    }
+  },
+  {
+    "id": "services",
+    "name": "Our Services",
+    "slug": "/services",
+    "title": "Executive Chauffeur Services | Everest Executive Limo LLC",
+    "meta_description": "Complete transportation solutions: Airport Transfers, Corporate Travel, Private Chauffeurs, Hotel Transfers, Weddings, and Long-Distance Charters.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "OUR SERVICES",
+        "title": "Exceptional Transportation for Every Occasion.",
+        "subtitle": "Explore our comprehensive range of private chauffeur and executive ground transportation services across the Mid-Atlantic.",
+        "background_image": "/images/custom/hero-jet-limo.jpg"
+      },
+      "intro": {
+        "eyebrow": "UNCOMPROMISED GROUND TRAVEL",
+        "title": "Crafted Around Your Schedule and Standards",
+        "description": "Whether you require early-morning airport transfers, full-day corporate roadshow mobility, or dignified wedding arrivals, Everest Executive Limo LLC delivers consistent reliability and elevated comfort across every mile."
+      }
+    }
+  },
+  {
+    "id": "airports",
+    "name": "Airport Transportation",
+    "slug": "/airport-transportation",
+    "title": "Airport Transportation | MDT, PHL, JFK, LGA, EWR, BWI",
+    "meta_description": "Private airport transfers with flight tracking and terminal meet-and-greet for MDT, PHL, JFK, LGA, EWR, and regional FBOs.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "AIRPORT TRANSPORTATION",
+        "title": "Airport Transfers, Elevated.",
+        "subtitle": "Enjoy a smooth, quiet, and dependable journey with professional executive ground transportation.",
+        "background_image": "/images/custom/hero-jet-limo.jpg"
+      },
+      "intro": {
+        "eyebrow": "RELIABLE AIRPORT LOGISTICS",
+        "title": "A Serene Beginning and Conclusion to Every Flight",
+        "description": "Navigating airport traffic, crowded parking shuttles, and unpredictable rideshare availability adds unnecessary fatigue to your journey. Everest Executive Limo delivers door-to-terminal peace of mind, managing every ground transition with precision."
+      }
+    }
+  },
+  {
+    "id": "service-areas",
+    "name": "Service Areas",
+    "slug": "/service-areas",
+    "title": "Service Areas | PA, NY, NJ & Washington D.C.",
+    "meta_description": "Confirmed executive chauffeur service areas across Pennsylvania, New York, New Jersey, and Washington D.C.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "SERVICE COVERAGE",
+        "title": "Wherever Your Journey Takes You.",
+        "subtitle": "Explore the confirmed locations and corridors served by Everest Executive Limo.",
+        "background_image": "/images/custom/service-chauffeur.jpg"
+      },
+      "intro": {
+        "eyebrow": "REGIONAL EXCELLENCE",
+        "title": "Focused Ground Coverage Across the Mid-Atlantic",
+        "description": "We do not claim vague nationwide coverage. We concentrate our fleet, chauffeurs, and dispatch intelligence strictly across four confirmed, high-demand regional territories: Pennsylvania, New York, New Jersey, and Washington D.C."
+      }
+    }
+  },
+  {
+    "id": "fleet",
+    "name": "Our Fleet",
+    "slug": "/fleet",
+    "title": "Luxury Vehicle Fleet | Everest Executive Limo LLC",
+    "meta_description": "Explore our executive sedans, luxury SUVs, jet-class Sprinters, and presidential stretch limousines.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "OUR FLEET",
+        "title": "Travel in a Class of Its Own.",
+        "subtitle": "Discover the comfort and elegance of our executive transportation fleet.",
+        "background_image": "/images/custom/fleet-escalade-front.jpg"
+      },
+      "intro": {
+        "eyebrow": "LUXURY AUTOMOTIVE SHOWCASE",
+        "title": "Curated Executive Vehicles",
+        "description": "Every vehicle in our fleet is maintained to the highest safety and cosmetic standards, with deep sanitization before every charter."
+      }
+    }
+  },
+  {
+    "id": "contact",
+    "name": "Contact Us",
+    "slug": "/contact",
+    "title": "Contact Dispatch | Everest Executive Limo LLC",
+    "meta_description": "Get in touch with Everest Executive Limo 24/7 dispatch for reservations, inquiries, and corporate accounts.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "CLIENT CONCIERGE & DISPATCH",
+        "title": "We're Here to Assist Your Journey.",
+        "subtitle": "Our dispatch team and client concierge are at your service for corporate inquiries, custom regional itineraries, and reservation assistance.",
+        "background_image": "/images/custom/service-chauffeur.jpg"
+      },
+      "info": {
+        "phone": "+1 (717) 555-0199",
+        "email": "reservations@everestlimo.com",
+        "address": "Harrisburg, PA — Serving PA, NY, NJ & Washington D.C.",
+        "hours": "24 Hours / 7 Days a Week"
+      }
+    }
+  },
+  {
+    "id": "privacy-policy",
+    "name": "Privacy Policy",
+    "slug": "/privacy-policy",
+    "title": "Privacy Policy | Everest Executive Limo LLC",
+    "meta_description": "Information collection, data protection, and customer privacy handling policies.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "LEGAL & TRANSPARENCY",
+        "title": "Privacy Policy",
+        "subtitle": "How Everest Executive Limo LLC collects, protects, and handles your personal and itinerary information."
+      }
+    }
+  },
+  {
+    "id": "terms-and-conditions",
+    "name": "Terms and Conditions",
+    "slug": "/terms-and-conditions",
+    "title": "Terms and Conditions | Everest Executive Limo LLC",
+    "meta_description": "General service terms, quotation rules, cancellation windows, and passenger responsibilities.",
+    "status": "published",
+    "last_updated": "2026-11-12T14:00:00Z",
+    "sections": {
+      "hero": {
+        "eyebrow": "LEGAL & TERMS",
+        "title": "Terms and Conditions",
+        "subtitle": "General service guidelines, quotation processes, and reservation terms governing your ground travel."
+      }
+    }
+  }
+]
+

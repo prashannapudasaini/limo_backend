@@ -1,0 +1,69 @@
+[
+  {
+    "id": 1,
+    "key": "pa",
+    "state": "Pennsylvania",
+    "status": "Primary Operations Base",
+    "description": "Our core operational territory and fleet staging headquarters. Serving corporate executives, government officials, healthcare leadership, and private travelers 24 hours a day, 7 days a week.",
+    "cities": [
+      "Harrisburg (State Capitol & Central PA Operations)",
+      "Hershey (The Hotel Hershey & Medical Center)",
+      "Lancaster (Historic Downtown & Commercial Corridors)",
+      "York (Industrial & Executive Centers)",
+      "Center City Philadelphia & Main Line (Wayne, Radnor, Villanova)",
+      "Mechanicsburg, Camp Hill & Cumberland Valley"
+    ],
+    "airports": ["MDT (Harrisburg)", "PHL (Philadelphia)"],
+    "is_active": true,
+    "display_order": 1
+  },
+  {
+    "id": 2,
+    "key": "ny",
+    "state": "New York",
+    "status": "Confirmed Tri-State Region",
+    "description": "Scheduled point-to-point executive charters between Pennsylvania and New York City. Avoid crowded Amtrak cars or flight delays with private, quiet cabin transit.",
+    "cities": [
+      "Manhattan (Midtown, Financial District, Hudson Yards)",
+      "Brooklyn (DUMBO, Brooklyn Heights)",
+      "Queens & Long Island Regional Access",
+      "White Plains & Westchester Executive Parks"
+    ],
+    "airports": ["JFK (John F. Kennedy)", "LGA (LaGuardia)"],
+    "is_active": true,
+    "display_order": 2
+  },
+  {
+    "id": 3,
+    "key": "nj",
+    "state": "New Jersey",
+    "status": "Confirmed Transit Corridor",
+    "description": "Dedicated chauffeured transportation along the I-95 and New Jersey Turnpike corridors, connecting major life sciences campuses, financial offices, and Newark Airport.",
+    "cities": [
+      "Princeton (University & Pharmaceutical Research Campuses)",
+      "Newark & Jersey City Financial Waterfront",
+      "Morristown, Summit & Somerset Corporate Corridors",
+      "Cherry Hill & Mount Laurel Corporate Centers"
+    ],
+    "airports": ["EWR (Newark Liberty)"],
+    "is_active": true,
+    "display_order": 3
+  },
+  {
+    "id": 4,
+    "key": "dc",
+    "state": "Washington D.C.",
+    "status": "Confirmed Capital Region",
+    "description": "Executive ground transit for trade delegations, corporate leadership, and state officials traveling between Central Pennsylvania and the nation's capital.",
+    "cities": [
+      "Downtown Washington D.C. (K Street, Penn Quarter)",
+      "Capitol Hill & Federal Agency Headquarters",
+      "Georgetown & Embassy Row",
+      "Arlington & Alexandria, VA (Crystal City, Pentagon City)"
+    ],
+    "airports": ["BWI (Baltimore/Washington)", "Direct Regional Connection to PA Hubs"],
+    "is_active": true,
+    "display_order": 4
+  }
+]
+

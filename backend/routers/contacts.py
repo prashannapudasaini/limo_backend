@@ -1,0 +1,117 @@
+from fastapi import APIRouter, HTTPException, status
+from typing import Dict, Any, List, Optional
+from backend.db import fetch_all, fetch_one, execute
+from backend.utils.logger import log_activity
+
+router = APIRouter(tags=["contacts"])
+
+@router.get("/contact")
+@router.get("/messages")
+async def get_contacts(search: Optional[str] = None, date: Optional[str] = None):
+    sql = """
+        SELECT id, name, email, phone, subject, message, is_read, internal_notes, responded_by, created_at, updated_at
+        FROM contacts
+        WHERE 1=1
+    """
+    params = []
+    if date:
+        params.append(date)
+        sql += f" AND created_at::date = ${len(params)}::date"
+    if search:
+        params.append(f"%{search.strip()}%")
+        sql += f""" AND (
+            name ILIKE ${len(params)} OR 
+            email ILIKE ${len(params)} OR 
+            subject ILIKE ${len(params)} OR 
+            message ILIKE ${len(params)}
+        )"""
+
+    sql += " ORDER BY created_at DESC;"
+    return await fetch_all(sql, *params)
+
+@router.post("/contact", status_code=status.HTTP_201_CREATED)
+async def submit_contact(c: Dict[str, Any]):
+    insert_sql = """
+        INSERT INTO contacts (
+            name, email, phone, subject, message, is_read, internal_notes,
+            created_at, updated_at
+        ) VALUES (
+            $1, $2, $3, $4, $5, false, '',
+            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+        RETURNING *;
+    """
+
+    res = await fetch_one(
+        insert_sql,
+        c.get("name") or "Anonymous Client",
+        c.get("email", "").strip().lower(),
+        c.get("phone") or "",
+        c.get("subject") or "General Dispatch Enquiry",
+        c.get("message") or ""
+    )
+
+    await log_activity("Contact Enquiry Received", f"From: {res['name']} ({res['email']})")
+    return {
+        "success": True,
+        "message": "Thank you for reaching out. Dispatch has received your message."
+    }
+
+@router.patch("/contact/{id}/read")
+@router.patch("/messages/{id}/read")
+async def toggle_contact_read(id: int):
+    updated = await fetch_one(
+        """
+        UPDATE contacts 
+        SET is_read = NOT is_read, updated_at = CURRENT_TIMESTAMP 
+        WHERE id = $1 
+        RETURNING *;
+        """,
+        id
+    )
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+    return updated
+
+async def update_contact_handler(id: int, body: Dict[str, Any]):
+    current = await fetch_one("SELECT * FROM contacts WHERE id = $1 LIMIT 1;", id)
+    if not current:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+
+    updates = []
+    params = []
+    if "internal_notes" in body and body["internal_notes"] is not None:
+        params.append(body["internal_notes"])
+        updates.append(f"internal_notes = ${len(params)}")
+
+    if "is_read" in body and body["is_read"] is not None:
+        params.append(bool(body["is_read"]))
+        updates.append(f"is_read = ${len(params)}")
+
+    if not updates:
+        return current
+
+    updates.append("updated_at = CURRENT_TIMESTAMP")
+    params.append(id)
+
+    update_sql = f"UPDATE contacts SET {', '.join(updates)} WHERE id = ${len(params)} RETURNING *;"
+    return await fetch_one(update_sql, *params)
+
+@router.patch("/contact/{id}")
+@router.patch("/messages/{id}")
+async def patch_contact(id: int, body: Dict[str, Any]):
+    return await update_contact_handler(id, body)
+
+@router.put("/contact/{id}")
+@router.put("/messages/{id}")
+async def put_contact(id: int, body: Dict[str, Any]):
+    return await update_contact_handler(id, body)
+
+@router.delete("/contact/{id}")
+@router.delete("/messages/{id}")
+async def delete_contact(id: int):
+    removed = await fetch_one("DELETE FROM contacts WHERE id = $1 RETURNING *;", id)
+    if not removed:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found.")
+    await log_activity("Message Deleted", f"Removed message from: {removed['name']}")
+    return {"success": True, "removed": removed}

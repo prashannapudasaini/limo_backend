@@ -1,0 +1,25 @@
+{
+  "company_name": "Everest Executive Limo LLC",
+  "phone": "+1 (717) 555-0199",
+  "email": "reservations@everestlimo.com",
+  "dispatch_email": "booking@everestlimo.com",
+  "address": "Harrisburg, PA — Serving PA, NY, NJ & Washington D.C.",
+  "business_hours": "24/7 Operations & Dispatch",
+  "logo_url": "/images/custom/hero-jet-limo.jpg",
+  "social_links": {
+    "instagram": "https://instagram.com/everestexecutivelimo",
+    "linkedin": "https://linkedin.com/company/everest-executive-limo",
+    "facebook": "https://facebook.com/everestexecutivelimo"
+  },
+  "seo": {
+    "default_meta_title": "Everest Executive Limo LLC | Premium Chauffeur & Airport Transportation",
+    "default_meta_description": "First-class executive chauffeur services, airport transfers, corporate roadshows, and luxury event transportation across PA, NY, NJ, and Washington D.C.",
+    "keywords": "limousine service, executive chauffeur, airport transportation MDT PHL JFK LGA EWR, corporate transportation, Harrisburg limo"
+  },
+  "notifications": {
+    "email_on_new_booking": true,
+    "email_on_new_contact": true,
+    "smtp_enabled": false
+  }
+}
+

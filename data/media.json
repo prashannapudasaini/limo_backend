@@ -1,0 +1,113 @@
+[
+  {
+    "id": "med-1",
+    "name": "hero-jet-limo.jpg",
+    "url": "/images/custom/hero-jet-limo.jpg",
+    "category": "Homepage",
+    "title": "Private Jet and Luxury Mercedes Executive Sedan on Tarmac",
+    "alt": "Black executive sedan parked in front of private jet on airport runway",
+    "size": "845 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T10:00:00Z"
+  },
+  {
+    "id": "med-2",
+    "name": "service-airport.jpg",
+    "url": "/images/custom/service-airport.jpg",
+    "category": "Airport Transportation",
+    "title": "Airport Runway Executive Ground Transfer",
+    "alt": "Airport transfer vehicle with corporate private jet in background",
+    "size": "648 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T10:15:00Z"
+  },
+  {
+    "id": "med-3",
+    "name": "fleet-sedan.jpg",
+    "url": "/images/custom/fleet-sedan.jpg",
+    "category": "Fleet",
+    "title": "Mercedes-Benz S-Class Executive Sedan",
+    "alt": "Black luxury executive sedan angled view",
+    "size": "575 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T10:30:00Z"
+  },
+  {
+    "id": "med-4",
+    "name": "fleet-suv.jpg",
+    "url": "/images/custom/fleet-suv.jpg",
+    "category": "Fleet",
+    "title": "Cadillac Escalade ESV Executive SUV",
+    "alt": "Black luxury SUV angled profile view",
+    "size": "564 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T10:45:00Z"
+  },
+  {
+    "id": "med-5",
+    "name": "fleet-escalade-front.jpg",
+    "url": "/images/custom/fleet-escalade-front.jpg",
+    "category": "Fleet",
+    "title": "Cadillac Escalade Front Grille Luxury Presentation",
+    "alt": "Front fascia of executive black Cadillac Escalade",
+    "size": "557 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T11:00:00Z"
+  },
+  {
+    "id": "med-6",
+    "name": "service-chauffeur.jpg",
+    "url": "/images/custom/service-chauffeur.jpg",
+    "category": "Services",
+    "title": "Private Chauffeur Ready at Executive Vehicle",
+    "alt": "Professional chauffeur holding executive vehicle door open",
+    "size": "1.0 MB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T11:15:00Z"
+  },
+  {
+    "id": "med-7",
+    "name": "service-corporate.jpg",
+    "url": "/images/custom/service-corporate.jpg",
+    "category": "Services",
+    "title": "Corporate Executive Suit with Luxury Sedan",
+    "alt": "Business executive entering luxury transportation in financial center",
+    "size": "708 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T11:30:00Z"
+  },
+  {
+    "id": "med-8",
+    "name": "service-events.jpg",
+    "url": "/images/custom/service-events.jpg",
+    "category": "Services",
+    "title": "Red Carpet Special Events Transportation",
+    "alt": "VIP guests stepping out of luxury vehicle for evening gala",
+    "size": "715 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T11:45:00Z"
+  },
+  {
+    "id": "med-9",
+    "name": "why-passenger.jpg",
+    "url": "/images/custom/why-passenger.jpg",
+    "category": "About Us",
+    "title": "Passenger Relaxing in Rear Executive Leather Cabin",
+    "alt": "Passenger seated comfortably in luxury leather vehicle cabin",
+    "size": "787 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T12:00:00Z"
+  },
+  {
+    "id": "med-10",
+    "name": "airport-tarmac.jpg",
+    "url": "/images/custom/airport-tarmac.jpg",
+    "category": "Airport Transportation",
+    "title": "Runway Aviation Staging Backdrop",
+    "alt": "Executive airport ground staging next to private hangar",
+    "size": "805 KB",
+    "format": "JPG",
+    "uploaded_at": "2026-11-01T12:15:00Z"
+  }
+]
+
