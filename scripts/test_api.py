@@ -170,8 +170,21 @@ def run_tests():
         print("  ❌ Concierge chat failed")
         failures += 1
 
+    # 16. Instant Quote Calculation
+    status, body, _ = request("POST", "/api/pricing/calculate", {
+        "service_type": "Airport Transportation",
+        "airport_code": "PHL",
+        "vehicle_type": "suv",
+        "trip_type": "one_way"
+    })
+    if status == 200 and body.get("estimated_total") and len(body.get("breakdown", [])) > 0:
+        print(f"  ✅ [200] Instant Quoting Calculation: ${body['estimated_total']} ({body['vehicle_name']}, {len(body['breakdown'])} line items)")
+    else:
+        print(f"  ❌ Instant quote calculation failed: {status} {body}")
+        failures += 1
+
     if failures == 0:
-        print("\n🎉 ALL 15 VERIFICATION SUITES PASSED FLAWLESSLY WITH CACHING ACTIVE!")
+        print("\n🎉 ALL 16 VERIFICATION SUITES PASSED FLAWLESSLY WITH CACHING ACTIVE!")
     else:
         print(f"\n⚠️ Completed with {failures} failures.")
         sys.exit(1)
