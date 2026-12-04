@@ -1,7 +1,9 @@
+import asyncio
 from fastapi import APIRouter, HTTPException, status
 from typing import Dict, Any, List, Optional
 from backend.db import fetch_all, fetch_one, execute
 from backend.utils.logger import log_activity
+from backend.utils.email import send_contact_notification_email
 
 router = APIRouter(tags=["contacts"])
 
@@ -52,9 +54,10 @@ async def submit_contact(c: Dict[str, Any]):
     )
 
     await log_activity("Contact Enquiry Received", f"From: {res['name']} ({res['email']})")
+    asyncio.create_task(send_contact_notification_email(res))
     return {
         "success": True,
-        "message": "Thank you for reaching out. Dispatch has received your message."
+        "message": "Thank you for reaching out. Our team has received your message."
     }
 
 @router.patch("/contact/{id}/read")

@@ -159,48 +159,41 @@ async def calculate_instant_quote(data: Dict[str, Any]):
         est_distance = "65 mi"
         hub_name = "Regional Executive Transfer"
 
-    # 2. Vehicle multipliers & names
-    if "suv" in vehicle_key or "escalade" in vehicle_key:
-        vehicle_name = "Executive Luxury SUV (Cadillac Escalade ESV)"
-        multiplier = 1.35
-        hourly_rate = 145.0
-    elif "sprinter" in vehicle_key or "van" in vehicle_key:
-        vehicle_name = "Executive Jet Sprinter (Custom Captain Chairs)"
-        multiplier = 2.10
-        hourly_rate = 225.0
-    elif "limousine" in vehicle_key or "stretch" in vehicle_key:
-        vehicle_name = "Executive Stretch Limousine"
-        multiplier = 1.80
-        hourly_rate = 185.0
-    else:
-        vehicle_name = "Executive Luxury Sedan (Mercedes-Benz S-Class / Lincoln Continental)"
-        multiplier = 1.00
-        hourly_rate = 115.0
+    # 2. Primary Fleet Vehicle: 2025 Lincoln Navigator L (Black Luxury SUV)
+    vehicle_name = "2025 Lincoln Navigator L (Black Luxury SUV)"
+    multiplier = 1.25
+    hourly_rate = 125.0
 
     # 3. Compute final price & line items
     breakdown = []
     if "hourly" in service_type.lower() or trip_type == "hourly":
-        total_fare = round(hourly_rate * max(3, duration_hours), 2)
+        billed_hours = max(3, duration_hours)
+        total_fare = round(hourly_rate * billed_hours, 2)
         breakdown.append({
-            "label": f"Hourly Chauffeur Service ({max(3, duration_hours)} hrs @ ${hourly_rate:,.0f}/hr)",
+            "label": f"2025 Lincoln Navigator L Hourly Charter ({billed_hours} hrs @ ${hourly_rate:,.0f}/hr, 3-hr min)",
             "amount": total_fare,
             "type": "base"
         })
+        breakdown.append({
+            "label": "Additional hours billed in 30-minute increments; garage-to-garage travel time applies",
+            "amount": 0.0,
+            "type": "included",
+            "detail": "Policy notice"
+        })
+        breakdown.append({
+            "label": "Tolls, parking & applicable fees are billed separately; post-trip gratuity optional",
+            "amount": 0.0,
+            "type": "included",
+            "detail": "Transparent billing"
+        })
     else:
-        tier_markup = round(base_rate * (multiplier - 1.0), 2)
         one_way_total = round(base_rate * multiplier, 2)
         
         breakdown.append({
-            "label": f"Standard Hub Transfer Rate ({hub_name})",
-            "amount": round(base_rate, 2),
+            "label": f"2025 Lincoln Navigator L Transfer ({hub_name})",
+            "amount": one_way_total,
             "type": "base"
         })
-        if tier_markup > 0:
-            breakdown.append({
-                "label": f"Vehicle Class Upgrade ({vehicle_name})",
-                "amount": tier_markup,
-                "type": "vehicle"
-            })
             
         if trip_type == "round_trip":
             round_trip_discount = round(one_way_total * 0.05, 2)
@@ -211,32 +204,31 @@ async def calculate_instant_quote(data: Dict[str, Any]):
                 "type": "return_leg"
             })
             breakdown.append({
-                "label": "Round-Trip Executive Courtesy Discount (-5%)",
+                "label": "Round-Trip Courtesy Savings (-5%)",
                 "amount": -round_trip_discount,
                 "type": "discount"
             })
         else:
             total_fare = one_way_total
 
-    # Complimentary luxury perks included
-    breakdown.append({
-        "label": "FlightAware Radar Automated Chauffeur Staging",
-        "amount": 0.0,
-        "type": "included",
-        "detail": "Zero fee"
-    })
-    breakdown.append({
-        "label": "45-Minute Commercial Airport Arrival Grace Period",
-        "amount": 0.0,
-        "type": "included",
-        "detail": "Complimentary"
-    })
-    breakdown.append({
-        "label": "All Port Fees, Highway Tolls & Surcharges Included",
-        "amount": 0.0,
-        "type": "included",
-        "detail": "Guaranteed flat rate • Zero surge"
-    })
+        breakdown.append({
+            "label": "Private SUV for up to 6 passengers & luggage",
+            "amount": 0.0,
+            "type": "included",
+            "detail": "Included"
+        })
+        breakdown.append({
+            "label": "Advance reservation & scheduled pickup coordination",
+            "amount": 0.0,
+            "type": "included",
+            "detail": "Included"
+        })
+        breakdown.append({
+            "label": "Optional post-trip driver gratuity (15%, 18%, 20%, 25%, custom, or none)",
+            "amount": 0.0,
+            "type": "included",
+            "detail": "Separate from fare"
+        })
 
     return {
         "estimated_total": total_fare,

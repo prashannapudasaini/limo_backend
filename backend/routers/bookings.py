@@ -75,7 +75,9 @@ async def get_bookings(
                meet_greet_type, tablet_name, full_name, email, phone, special_requests, customer_notes,
                booker_name, booker_email, passenger_name, passenger_phone, billing_reference,
                internal_notes, assigned_chauffeur_id, estimated_quote, final_price, currency,
-               duration_hours, quote_breakdown, created_at, updated_at
+               duration_hours, quote_breakdown, payment_method, payment_status, transportation_fare,
+               gratuity_percentage, gratuity_amount, gratuity_method, gratuity_submitted_at, total_charged,
+               created_at, updated_at
         FROM bookings
         WHERE 1=1
     """
@@ -130,6 +132,12 @@ async def create_booking(data: Dict[str, Any]):
             "chauffeur_gratuity": 0.0
         })
 
+    estimated_val = float(data["estimated_quote"]) if data.get("estimated_quote") is not None else None
+    final_val = float(data["final_price"]) if data.get("final_price") is not None else None
+    transport_fare = float(data["transportation_fare"]) if data.get("transportation_fare") is not None else (final_val if final_val is not None else estimated_val)
+    pay_method = data.get("payment_method") if data.get("payment_method") in ["card", "cash"] else "card"
+    pay_status = data.get("payment_status") or "pending"
+
     insert_sql = """
         INSERT INTO bookings (
             reference_code, status, service_type, trip_type, pickup_location, dropoff_location,
@@ -138,7 +146,8 @@ async def create_booking(data: Dict[str, Any]):
             flight_date, flight_time, meet_greet_type, tablet_name, full_name, email, phone,
             special_requests, customer_notes, booker_name, booker_email, passenger_name,
             passenger_phone, billing_reference, internal_notes, estimated_quote, final_price,
-            duration_hours, quote_breakdown, created_at, updated_at
+            duration_hours, quote_breakdown, payment_method, payment_status, transportation_fare,
+            total_charged, created_at, updated_at
         ) VALUES (
             $1, $2, $3, $4, $5, $6,
             $7::date, $8::time, $9::date, $10::time, $11, $12,
@@ -146,7 +155,8 @@ async def create_booking(data: Dict[str, Any]):
             $19::date, $20::time, $21, $22, $23, $24, $25,
             $26, $27, $28, $29, $30,
             $31, $32, $33, $34, $35,
-            $36, $37::jsonb, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            $36, $37::jsonb, $38, $39, $40,
+            $41, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         RETURNING 
             id, uuid, reference_code, status, service_type, trip_type, pickup_location, dropoff_location,
@@ -157,7 +167,9 @@ async def create_booking(data: Dict[str, Any]):
             meet_greet_type, tablet_name, full_name, email, phone, special_requests, customer_notes,
             booker_name, booker_email, passenger_name, passenger_phone, billing_reference,
             internal_notes, assigned_chauffeur_id, estimated_quote, final_price, currency,
-            duration_hours, quote_breakdown, created_at, updated_at;
+            duration_hours, quote_breakdown, payment_method, payment_status, transportation_fare,
+            gratuity_percentage, gratuity_amount, gratuity_method, gratuity_submitted_at, total_charged,
+            created_at, updated_at;
     """
 
     res = await fetch_one(
@@ -174,7 +186,7 @@ async def create_booking(data: Dict[str, Any]):
         parse_time(data.get("return_time")),
         int(data.get("passengers", 1)),
         int(data.get("luggage", 1)),
-        data.get("vehicle_preference") or "Executive Luxury Sedan",
+        data.get("vehicle_preference") or "2025 Lincoln Navigator L (Black Luxury SUV)",
         int(data["vehicle_id"]) if data.get("vehicle_id") else None,
         data["airport_code"].upper() if data.get("airport_code") else None,
         flight_type,
@@ -195,10 +207,14 @@ async def create_booking(data: Dict[str, Any]):
         data.get("passenger_phone"),
         data.get("billing_reference"),
         data.get("internal_notes") or "",
-        float(data["estimated_quote"]) if data.get("estimated_quote") is not None else None,
-        float(data["final_price"]) if data.get("final_price") is not None else None,
+        estimated_val,
+        final_val,
         int(data.get("duration_hours", 3)),
-        quote_breakdown_json
+        quote_breakdown_json,
+        pay_method,
+        pay_status,
+        transport_fare,
+        transport_fare
     )
 
     await log_activity("New Booking Request", f"Client: {res['full_name']} ({res['reference_code']})")
@@ -221,7 +237,9 @@ async def get_booking(id: str):
                meet_greet_type, tablet_name, full_name, email, phone, special_requests, customer_notes,
                booker_name, booker_email, passenger_name, passenger_phone, billing_reference,
                internal_notes, assigned_chauffeur_id, estimated_quote, final_price, currency,
-               duration_hours, quote_breakdown, created_at, updated_at
+               duration_hours, quote_breakdown, payment_method, payment_status, transportation_fare,
+               gratuity_percentage, gratuity_amount, gratuity_method, gratuity_submitted_at, total_charged,
+               created_at, updated_at
         FROM bookings
         WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'}
         LIMIT 1;
@@ -339,3 +357,116 @@ async def delete_booking(id: str):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
     await log_activity("Booking Deleted", f"Removed booking {removed['reference_code']}")
     return {"success": True, "removed": removed}
+
+def _build_receipt_payload(row: Dict[str, Any]) -> Dict[str, Any]:
+    transport_fare = float(row.get("transportation_fare") or row.get("final_price") or row.get("estimated_quote") or 0.0)
+    gratuity_amt = float(row.get("gratuity_amount") or 0.0)
+    gratuity_method = row.get("gratuity_method") or "none"
+    card_gratuity = gratuity_amt if gratuity_method == "card" else 0.0
+    total_card_charged = round(transport_fare + card_gratuity, 2)
+    total_combined = round(transport_fare + gratuity_amt, 2)
+
+    return {
+        "reference_code": row.get("reference_code"),
+        "full_name": row.get("full_name"),
+        "email": row.get("email"),
+        "phone": row.get("phone"),
+        "service_type": row.get("service_type"),
+        "pickup_location": row.get("pickup_location"),
+        "dropoff_location": row.get("dropoff_location"),
+        "pickup_date": str(row.get("pickup_date") or ""),
+        "pickup_time": str(row.get("pickup_time") or ""),
+        "vehicle_preference": row.get("vehicle_preference") or "2025 Lincoln Navigator L (Black Luxury SUV)",
+        "status": row.get("status"),
+        "payment_method": row.get("payment_method") or "card",
+        "payment_status": row.get("payment_status") or "pending",
+        "transportation_fare": round(transport_fare, 2),
+        "gratuity_percentage": float(row.get("gratuity_percentage") or 0.0),
+        "gratuity_amount": round(gratuity_amt, 2),
+        "gratuity_method": gratuity_method,
+        "gratuity_submitted_at": str(row.get("gratuity_submitted_at")) if row.get("gratuity_submitted_at") else None,
+        "total_card_charged": total_card_charged,
+        "total_combined_receipt": total_combined,
+        "currency": row.get("currency") or "USD"
+    }
+
+@router.get("/{id}/receipt")
+async def get_booking_receipt(id: str):
+    is_numeric = id.isdigit()
+    sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
+    params = [int(id), id] if is_numeric else [id]
+    row = await fetch_one(sql, *params)
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    return _build_receipt_payload(row)
+
+@router.post("/{id}/gratuity")
+async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
+    is_numeric = id.isdigit()
+    sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
+    params = [int(id), id] if is_numeric else [id]
+    current = await fetch_one(sql, *params)
+    if not current:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+
+    transport_fare = float(current.get("transportation_fare") or current.get("final_price") or current.get("estimated_quote") or 0.0)
+    if data.get("transportation_fare") is not None and transport_fare == 0.0:
+        transport_fare = float(data["transportation_fare"])
+
+    gratuity_method = (data.get("gratuity_method") or "none").lower()
+    if gratuity_method not in ["none", "card", "cash_to_driver"]:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid gratuity method.")
+
+    payment_method = (data.get("payment_method") or current.get("payment_method") or "card").lower()
+    if payment_method not in ["card", "cash"]:
+        payment_method = "card"
+
+    gratuity_pct = 0.0
+    gratuity_amt = 0.0
+
+    if gratuity_method != "none":
+        if data.get("custom_amount") is not None:
+            gratuity_amt = max(0.0, round(float(data["custom_amount"]), 2))
+            gratuity_pct = round((gratuity_amt / transport_fare) * 100, 2) if transport_fare > 0 else 0.0
+        elif data.get("gratuity_percentage") is not None:
+            gratuity_pct = max(0.0, float(data["gratuity_percentage"]))
+            gratuity_amt = round(transport_fare * (gratuity_pct / 100.0), 2)
+
+    if gratuity_amt == 0.0:
+        gratuity_method = "none"
+        gratuity_pct = 0.0
+
+    total_card_charged = round(transport_fare + (gratuity_amt if gratuity_method == "card" else 0.0), 2)
+    new_payment_status = "paid" if (gratuity_method == "card" or payment_method == "card") else (current.get("payment_status") or "pending")
+
+    updated = await fetch_one(
+        """
+        UPDATE bookings
+        SET transportation_fare = $1,
+            gratuity_percentage = $2,
+            gratuity_amount = $3,
+            gratuity_method = $4,
+            payment_method = $5,
+            payment_status = $6,
+            total_charged = $7,
+            gratuity_submitted_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $8
+        RETURNING *;
+        """,
+        round(transport_fare, 2),
+        gratuity_pct,
+        gratuity_amt,
+        gratuity_method,
+        payment_method,
+        new_payment_status,
+        total_card_charged,
+        current["id"]
+    )
+
+    await log_activity(
+        "Post-Trip Gratuity Recorded",
+        f"{updated['reference_code']}: Fare ${transport_fare:.2f}, Driver Gratuity ${gratuity_amt:.2f} ({gratuity_method})"
+    )
+
+    return _build_receipt_payload(updated)

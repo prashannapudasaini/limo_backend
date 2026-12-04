@@ -51,7 +51,7 @@ def _send_smtp_sync(to_email: str, subject: str, html_content: str):
         return False, str(err)
 
 async def send_business_notification_email(booking: Dict[str, Any]):
-    recipient = "booking@everestlimo.com"
+    recipient = "202322abl@gmail.com"
     ref = booking.get("reference_code", "EEL-BOOKING")
     subject = f"[NEW REQUEST] {ref} — {booking.get('full_name')} ({booking.get('service_type')})"
     
@@ -106,9 +106,9 @@ async def send_customer_confirmation_email(booking: Dict[str, Any]):
         </div>
         <div style="padding: 24px 32px;">
           <p>Dear {booking.get('full_name')},</p>
-          <p>Thank you for choosing Everest Executive Limousine. Our 24/7 executive dispatch team has received your travel itinerary from <strong>{booking.get('pickup_location')}</strong> to <strong>{booking.get('dropoff_location')}</strong> scheduled for <strong>{booking.get('pickup_date')} at {booking.get('pickup_time')}</strong>.</p>
-          <p>A dispatch coordinator will review your route and deliver your formal quotation and chauffeur assignment.</p>
-          <p style="margin-top: 24px; font-size: 12px; color: #A7A5A0;">For urgent assistance, call our 24/7 Dispatch desk directly at +1 (717) 555-0199.</p>
+          <p>Thank you for choosing Everest Executive Limo LLC. Our team has received your reservation request from <strong>{booking.get('pickup_location')}</strong> to <strong>{booking.get('dropoff_location')}</strong> scheduled for <strong>{booking.get('pickup_date')} at {booking.get('pickup_time')}</strong>.</p>
+          <p>A coordinator will review your route and deliver your confirmation and chauffeur details.</p>
+          <p style="margin-top: 24px; font-size: 12px; color: #A7A5A0;">For urgent assistance, call or WhatsApp us directly at +1 (929) 403-7867.</p>
         </div>
       </div>
     </body>
@@ -117,3 +117,34 @@ async def send_customer_confirmation_email(booking: Dict[str, Any]):
 
     success, err = await asyncio.to_thread(_send_smtp_sync, recipient, subject, html)
     await record_email_log(booking.get("id"), recipient, "customer_confirmation", subject, "sent" if success else "queued_dev", err)
+
+async def send_contact_notification_email(contact: Dict[str, Any]):
+    recipient = "202322abl@gmail.com"
+    subject = f"[NEW CONTACT MESSAGE] {contact.get('subject') or 'General Inquiry'} — {contact.get('name')}"
+
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="margin: 0; padding: 24px; background-color: #0B0B0C; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #F7F5F0;">
+      <div style="max-width: 600px; margin: 0 auto; background-color: #151517; border: 1px solid #C5A46D; border-radius: 12px; overflow: hidden;">
+        <div style="padding: 24px 32px; background: #1D1D20; border-bottom: 1px solid rgba(197, 164, 109, 0.3);">
+          <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: #C5A46D; font-weight: 700;">Everest Executive Limo LLC &bull; Contact Inquiry</span>
+          <h1 style="margin: 8px 0 0 0; font-size: 20px; color: #FFFFFF; font-weight: 600;">New Client Message</h1>
+        </div>
+        <div style="padding: 24px 32px;">
+          <p><strong>Name:</strong> {contact.get('name')}</p>
+          <p><strong>Email:</strong> {contact.get('email')}</p>
+          <p><strong>Phone:</strong> {contact.get('phone') or 'Not provided'}</p>
+          <p><strong>Subject:</strong> {contact.get('subject') or 'General Inquiry'}</p>
+          <div style="margin-top: 16px; padding: 14px; background: #1D1D20; border-radius: 8px; border-left: 3px solid #C5A46D;">
+            <p style="margin: 0; white-space: pre-wrap;">{contact.get('message')}</p>
+          </div>
+        </div>
+      </div>
+    </body>
+    </html>
+    """
+
+    success, err = await asyncio.to_thread(_send_smtp_sync, recipient, subject, html)
+    await record_email_log(None, recipient, "contact_notification", subject, "sent" if success else "queued_dev", err)
