@@ -20,7 +20,8 @@ from backend.routers import (
     media,
     settings as app_settings,
     activity,
-    chat
+    chat,
+    payments
 )
 
 @asynccontextmanager
@@ -76,6 +77,7 @@ api_router.include_router(media.router)
 api_router.include_router(app_settings.router)
 api_router.include_router(activity.router)
 api_router.include_router(chat.router)
+api_router.include_router(payments.router)
 
 app.include_router(api_router)
 

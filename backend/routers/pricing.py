@@ -123,7 +123,9 @@ async def calculate_instant_quote(data: Dict[str, Any]):
     airport_code = (data.get("airport_code") or data.get("airport") or "").strip().upper()
     vehicle_key = (data.get("vehicle_type") or data.get("vehicle_preference") or "sedan").lower()
     trip_type = (data.get("trip_type") or "one_way").lower()
-    duration_hours = int(data.get("duration_hours") or 3)
+    duration_hours = float(data.get("duration_hours") or 3.0)
+    # Snap duration to 30-minute (0.5 hr) increments, minimum 3.0 hours
+    billed_hours = max(3.0, round(duration_hours * 2.0) / 2.0)
 
     # 1. Check for Airport Transfer base rate
     airport_row = None
@@ -166,28 +168,41 @@ async def calculate_instant_quote(data: Dict[str, Any]):
 
     # 3. Compute final price & line items
     breakdown = []
+    base_transportation_fare = 0.0
+    additional_time_charge = 0.0
+
     if "hourly" in service_type.lower() or trip_type == "hourly":
-        billed_hours = max(3, duration_hours)
-        total_fare = round(hourly_rate * billed_hours, 2)
+        base_transportation_fare = 375.00  # 3-hour minimum @ $125/hr
+        extra_half_hours = max(0, int(round((billed_hours - 3.0) / 0.5)))
+        additional_time_charge = round(extra_half_hours * 62.50, 2)
+        total_fare = round(base_transportation_fare + additional_time_charge, 2)
+
         breakdown.append({
-            "label": f"2025 Lincoln Navigator L Hourly Charter ({billed_hours} hrs @ ${hourly_rate:,.0f}/hr, 3-hr min)",
-            "amount": total_fare,
+            "label": "2025 Lincoln Navigator L — 3-Hour Minimum ($125/hr)",
+            "amount": base_transportation_fare,
             "type": "base"
         })
+        if additional_time_charge > 0:
+            breakdown.append({
+                "label": f"Additional Time ({extra_half_hours} × 30-min increments @ $62.50)",
+                "amount": additional_time_charge,
+                "type": "additional_time"
+            })
         breakdown.append({
-            "label": "Additional hours billed in 30-minute increments; garage-to-garage travel time applies",
+            "label": "Garage Travel Time (Determined per route by admin)",
             "amount": 0.0,
             "type": "included",
-            "detail": "Policy notice"
+            "detail": "Additional per policy"
         })
         breakdown.append({
-            "label": "Tolls, parking & applicable fees are billed separately; post-trip gratuity optional",
+            "label": "Tolls, Parking & Applicable Fees",
             "amount": 0.0,
             "type": "included",
-            "detail": "Transparent billing"
+            "detail": "Additional"
         })
     else:
         one_way_total = round(base_rate * multiplier, 2)
+        base_transportation_fare = one_way_total
         
         breakdown.append({
             "label": f"2025 Lincoln Navigator L Transfer ({hub_name})",
@@ -198,6 +213,7 @@ async def calculate_instant_quote(data: Dict[str, Any]):
         if trip_type == "round_trip":
             round_trip_discount = round(one_way_total * 0.05, 2)
             total_fare = round((one_way_total * 2) - round_trip_discount, 2)
+            base_transportation_fare = total_fare
             breakdown.append({
                 "label": "Return Transfer Leg",
                 "amount": one_way_total,
@@ -212,28 +228,35 @@ async def calculate_instant_quote(data: Dict[str, Any]):
             total_fare = one_way_total
 
         breakdown.append({
-            "label": "Private SUV for up to 6 passengers & luggage",
+            "label": "Private SUV for up to 6 passengers",
             "amount": 0.0,
             "type": "included",
             "detail": "Included"
         })
         breakdown.append({
-            "label": "Advance reservation & scheduled pickup coordination",
+            "label": "Tolls, Parking & Garage Travel (if applicable)",
             "amount": 0.0,
             "type": "included",
-            "detail": "Included"
+            "detail": "Itemized separately"
         })
         breakdown.append({
-            "label": "Optional post-trip driver gratuity (15%, 18%, 20%, 25%, custom, or none)",
+            "label": "Optional Post-Trip Driver Gratuity",
             "amount": 0.0,
             "type": "included",
-            "detail": "Separate from fare"
+            "detail": "Optional • Separate"
         })
 
     return {
         "estimated_total": total_fare,
+        "base_transportation_fare": base_transportation_fare,
+        "additional_time_charge": additional_time_charge,
+        "billed_hours": billed_hours,
+        "garage_travel_charge": 0.0,
+        "tolls_amount": 0.0,
+        "parking_amount": 0.0,
+        "additional_fees": 0.0,
         "currency": "USD",
-        "is_flat_rate": True,
+        "is_flat_rate": trip_type != "hourly",
         "base_rate": base_rate,
         "vehicle_name": vehicle_name,
         "service_type": service_type,

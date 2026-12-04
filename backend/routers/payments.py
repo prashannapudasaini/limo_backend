@@ -1,0 +1,194 @@
+import hmac
+import hashlib
+import json
+from fastapi import APIRouter, HTTPException, Request, status, Depends
+from typing import Dict, Any
+from backend.config import settings
+from backend.db import fetch_one
+from backend.dependencies import get_current_user
+from backend.utils.logger import log_activity
+
+router = APIRouter(prefix="/payments", tags=["payments"])
+
+
+@router.get("/config")
+async def get_payment_config():
+    """Return payment provider status without exposing secret keys."""
+    configured = bool(settings.STRIPE_SECRET_KEY and settings.STRIPE_PUBLISHABLE_KEY)
+    return {
+        "provider": "stripe",
+        "configured": configured,
+        "publishable_key": settings.STRIPE_PUBLISHABLE_KEY if configured else None,
+        "supported_methods": ["card", "cash"],
+        "message": (
+            "Stripe card payments active."
+            if configured
+            else "Card payment provider is awaiting API key configuration in environment variables."
+        ),
+    }
+
+
+def _compute_server_booking_total(booking: Dict[str, Any]) -> float:
+    """Authoritative server-side fare calculation (never trusts frontend-submitted total)."""
+    transport_fare = float(
+        booking.get("transportation_fare")
+        or booking.get("final_price")
+        or booking.get("estimated_quote")
+        or 0.0
+    )
+    garage = float(booking.get("garage_travel_charge") or 0.0)
+    tolls = float(booking.get("tolls_amount") or 0.0)
+    parking = float(booking.get("parking_amount") or 0.0)
+    other = float(booking.get("additional_fees") or 0.0)
+    return round(max(0.0, transport_fare + garage + tolls + parking + other), 2)
+
+
+@router.post("/create-checkout-session")
+async def create_checkout_session(data: Dict[str, Any]):
+    """
+    Create a tokenized payment session for a booking's company transportation charges.
+    Raw card numbers and CVV values are never accepted or stored.
+    """
+    if "card_number" in data or "cvv" in data or "cvc" in data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Raw card details are not permitted. Use tokenized Stripe Checkout.",
+        )
+
+    ref_code = (data.get("reference_code") or "").strip()
+    if not ref_code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Booking reference_code is required.",
+        )
+
+    booking = await fetch_one(
+        "SELECT * FROM bookings WHERE reference_code = $1 LIMIT 1;", ref_code
+    )
+    if not booking:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booking reservation not found.",
+        )
+
+    amount_usd = _compute_server_booking_total(booking)
+    if amount_usd <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Final transportation fare has not been finalized for this booking yet.",
+        )
+
+    if not settings.STRIPE_SECRET_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Stripe secret key is not configured. Please set STRIPE_SECRET_KEY in backend .env to enable live card checkout.",
+        )
+
+    # Dynamic import so server starts cleanly even if stripe package is optional
+    try:
+        import stripe  # type: ignore
+    except ImportError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Stripe SDK is not installed. Run `pip install stripe` and configure STRIPE_SECRET_KEY.",
+        )
+
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    origin = settings.allowed_origins[0] if settings.allowed_origins else "https://rideeverest.com"
+
+    session = stripe.checkout.Session.create(
+        payment_method_types=["card"],
+        mode="payment",
+        line_items=[
+            {
+                "price_data": {
+                    "currency": "usd",
+                    "product_data": {
+                        "name": f"Everest Executive Limo LLC — {booking['reference_code']}",
+                        "description": f"{booking['pickup_location']} to {booking['dropoff_location']}",
+                    },
+                    "unit_amount": int(round(amount_usd * 100)),
+                },
+                "quantity": 1,
+            }
+        ],
+        metadata={
+            "reference_code": booking["reference_code"],
+            "booking_id": str(booking["id"]),
+            "payment_scope": "transportation_fare",
+        },
+        success_url=f"{origin}/receipt/{booking['reference_code']}?payment=success",
+        cancel_url=f"{origin}/booking?payment=cancelled&ref={booking['reference_code']}",
+    )
+
+    return {
+        "checkout_url": session.url,
+        "session_id": session.id,
+        "amount_usd": amount_usd,
+    }
+
+
+@router.post("/webhook")
+async def stripe_webhook(request: Request):
+    """Verify Stripe webhook signature and record verified payment status."""
+    if not settings.STRIPE_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="STRIPE_WEBHOOK_SECRET is not configured.",
+        )
+
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature", "")
+
+    # Verify HMAC signature or Stripe SDK
+    try:
+        import stripe  # type: ignore
+        event = stripe.Webhook.construct_event(
+            payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
+        )
+    except ImportError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Stripe SDK is not installed.",
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid webhook signature: {exc}",
+        )
+
+    if event.get("type") == "checkout.session.completed":
+        session_obj = event["data"]["object"]
+        meta = session_obj.get("metadata") or {}
+        ref_code = meta.get("reference_code")
+        scope = meta.get("payment_scope")
+        payment_intent = session_obj.get("payment_intent") or session_obj.get("id")
+
+        if ref_code and scope == "transportation_fare":
+            existing = await fetch_one(
+                "SELECT id, payment_status, payment_reference FROM bookings WHERE reference_code = $1 LIMIT 1;",
+                ref_code,
+            )
+            if existing and existing.get("payment_reference") != payment_intent:
+                amount_paid = round(float(session_obj.get("amount_total") or 0) / 100.0, 2)
+                await fetch_one(
+                    """
+                    UPDATE bookings
+                    SET payment_status = 'paid',
+                        payment_method = 'card',
+                        payment_reference = $1,
+                        total_charged = $2,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE reference_code = $3
+                    RETURNING id;
+                    """,
+                    payment_intent,
+                    amount_paid,
+                    ref_code,
+                )
+                await log_activity(
+                    "Payment Verified (Webhook)",
+                    f"Booking {ref_code} paid ${amount_paid:.2f} via Stripe ({payment_intent})",
+                )
+
+    return {"received": True}

@@ -1,9 +1,13 @@
 import asyncio
-from fastapi import APIRouter, HTTPException, status
+import re
+from fastapi import APIRouter, HTTPException, Request, status
 from typing import Dict, Any, List, Optional
 from backend.db import fetch_all, fetch_one, execute
 from backend.utils.logger import log_activity
 from backend.utils.email import send_contact_notification_email
+from backend.utils.rate_limiter import rate_limiter, get_client_ip
+
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 router = APIRouter(tags=["contacts"])
 
@@ -32,7 +36,25 @@ async def get_contacts(search: Optional[str] = None, date: Optional[str] = None)
     return await fetch_all(sql, *params)
 
 @router.post("/contact", status_code=status.HTTP_201_CREATED)
-async def submit_contact(c: Dict[str, Any]):
+async def submit_contact(c: Dict[str, Any], request: Request):
+    client_ip = get_client_ip(request)
+    await rate_limiter.check(f"contact:{client_ip}", max_requests=5, window_seconds=60)
+
+    name = (c.get("name") or "").strip()
+    email = (c.get("email") or "").strip().lower()
+    message = (c.get("message") or "").strip()
+
+    if not name or not email or not message:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Full name, email address, and message are required."
+        )
+    if not EMAIL_REGEX.match(email):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a valid email address."
+        )
+
     insert_sql = """
         INSERT INTO contacts (
             name, email, phone, subject, message, is_read, internal_notes,
@@ -46,11 +68,11 @@ async def submit_contact(c: Dict[str, Any]):
 
     res = await fetch_one(
         insert_sql,
-        c.get("name") or "Anonymous Client",
-        c.get("email", "").strip().lower(),
-        c.get("phone") or "",
-        c.get("subject") or "General Dispatch Enquiry",
-        c.get("message") or ""
+        name,
+        email,
+        (c.get("phone") or "").strip(),
+        (c.get("subject") or "General Inquiry").strip(),
+        message
     )
 
     await log_activity("Contact Enquiry Received", f"From: {res['name']} ({res['email']})")
