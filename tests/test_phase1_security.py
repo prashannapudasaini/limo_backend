@@ -138,12 +138,21 @@ def test_c3_backdoor_token_rejected(client, backdoor_token):
 # ---------------------------------------------------------------------------
 
 def test_c4_known_jwt_secret_refused():
-    """validate_jwt_secret() must raise for the publicly known default secret."""
-    from backend.config import validate_jwt_secret
-    # The original default from config.py and .env.example (committed to public repo)
-    known_bad = "everest-executive-limo-super-secret-jwt-key-2026-production"
-    with pytest.raises(RuntimeError, match="publicly known"):
-        validate_jwt_secret(known_bad)
+    """validate_jwt_secret() must raise for any secret on the published list.
+
+    The real leaked value is deliberately NOT stored in the repo (CI's secret scan
+    rejects it). A stand-in is added to the published-hash list for this test.
+    """
+    import hashlib
+    from unittest.mock import patch
+    import backend.config as cfg
+
+    stand_in = "stand-in-for-a-published-secret-0123456789"
+    known = set(cfg._PUBLISHED_JWT_SECRET_SHA256) | {hashlib.sha256(stand_in.encode()).hexdigest()}
+    with patch.object(cfg, "_PUBLISHED_JWT_SECRET_SHA256", known):
+        with pytest.raises(RuntimeError, match="publicly known"):
+            cfg.validate_jwt_secret(stand_in)
+    assert len(cfg._PUBLISHED_JWT_SECRET_SHA256) >= 2  # the real published hashes stay on the list
 
 
 def test_c4_empty_jwt_secret_refused():
