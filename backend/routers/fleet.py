@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, status, Response, Depends
 from typing import Dict, Any, List
 from backend.db import fetch_all, fetch_one, execute, fetch_val
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
+
+from backend.dependencies import require_admin, require_staff
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
@@ -27,8 +29,8 @@ async def get_fleet(response: Response):
     response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return rows
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
+@router.post("/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 async def create_fleet_vehicle(f: Dict[str, Any]):
     next_order = f.get("display_order")
     if not next_order:
@@ -88,25 +90,13 @@ async def update_fleet_handler(id: int, f: Dict[str, Any]):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found.")
 
     field_map = {
-        "name": "name",
-        "subtitle": "subtitle",
-        "category": "category",
-        "passengers": "passengers",
-        "luggage": "luggage",
-        "base_rate": "base_rate",
-        "hourly_rate": "hourly_rate",
-        "price_display": "price_display",
-        "image": "image",
-        "gallery": "gallery",
-        "description": "description",
-        "features": "features",
-        "amenities": "amenities",
-        "legroom": "legroom",
-        "noise_level": "noise_level",
-        "tagline": "tagline",
-        "featured": "featured",
-        "is_active": "is_active",
-        "display_order": "display_order"
+        "name": "name", "subtitle": "subtitle", "category": "category",
+        "passengers": "passengers", "luggage": "luggage",
+        "base_rate": "base_rate", "hourly_rate": "hourly_rate",
+        "price_display": "price_display", "image": "image", "gallery": "gallery",
+        "description": "description", "features": "features", "amenities": "amenities",
+        "legroom": "legroom", "noise_level": "noise_level", "tagline": "tagline",
+        "featured": "featured", "is_active": "is_active", "display_order": "display_order"
     }
 
     updates = []
@@ -128,15 +118,15 @@ async def update_fleet_handler(id: int, f: Dict[str, Any]):
     await log_activity("Fleet Updated", f"Updated vehicle: \"{updated['name']}\"")
     return updated
 
-@router.put("/{id}")
+@router.put("/{id}", dependencies=[Depends(require_admin)])
 async def put_fleet_vehicle(id: int, f: Dict[str, Any]):
     return await update_fleet_handler(id, f)
 
-@router.patch("/{id}")
+@router.patch("/{id}", dependencies=[Depends(require_admin)])
 async def patch_fleet_vehicle(id: int, f: Dict[str, Any]):
     return await update_fleet_handler(id, f)
 
-@router.delete("/{id}")
+@router.delete("/{id}", dependencies=[Depends(require_admin)])
 async def delete_fleet_vehicle(id: int):
     removed = await fetch_one("DELETE FROM fleet WHERE id = $1 RETURNING *;", id)
     if not removed:

@@ -1,9 +1,11 @@
 import json
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, status, Response, Depends
 from typing import Dict, Any
 from backend.db import fetch_one, execute
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
+
+from backend.dependencies import require_admin, require_staff
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -29,16 +31,10 @@ async def update_settings_handler(s: Dict[str, Any]):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Settings record not found.")
 
     field_map = {
-        "company_name": "company_name",
-        "phone": "phone",
-        "email": "email",
-        "dispatch_email": "dispatch_email",
-        "address": "address",
-        "business_hours": "business_hours",
-        "logo_url": "logo_url",
-        "social_links": "social_links",
-        "seo": "seo",
-        "notifications": "notifications"
+        "company_name": "company_name", "phone": "phone", "email": "email",
+        "dispatch_email": "dispatch_email", "address": "address",
+        "business_hours": "business_hours", "logo_url": "logo_url",
+        "social_links": "social_links", "seo": "seo", "notifications": "notifications"
     }
 
     updates = []
@@ -61,12 +57,12 @@ async def update_settings_handler(s: Dict[str, Any]):
     await log_activity("Settings Updated", "Company contact and SEO settings modified")
     return updated
 
-@router.put("")
-@router.put("/")
+@router.put("", dependencies=[Depends(require_admin)])
+@router.put("/", dependencies=[Depends(require_admin)])
 async def put_settings(s: Dict[str, Any]):
     return await update_settings_handler(s)
 
-@router.patch("")
-@router.patch("/")
+@router.patch("", dependencies=[Depends(require_admin)])
+@router.patch("/", dependencies=[Depends(require_admin)])
 async def patch_settings(s: Dict[str, Any]):
     return await update_settings_handler(s)

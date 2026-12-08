@@ -1,10 +1,10 @@
-import random
 import time
 from datetime import datetime, date as date_type, time as time_type
 import json
 from fastapi import APIRouter, HTTPException, status, Response, Request, Depends
 from typing import Optional, Dict, Any
-from backend.dependencies import get_current_user
+import asyncpg
+from backend.dependencies import get_optional_user, is_staff, require_admin, require_staff
 
 def parse_date(val: Any) -> Optional[date_type]:
     if not val:
@@ -33,11 +33,36 @@ def parse_time(val: Any) -> Optional[time_type]:
 from backend.db import fetch_all, fetch_one, execute
 from backend.utils.logger import log_activity
 from backend.utils.email import send_business_notification_email, send_customer_confirmation_email
+from backend.utils.references import generate_reference_code
+from backend.utils.rate_limiter import rate_limiter, get_client_ip
+from backend.routers.pricing import calculate_instant_quote
 import asyncio
+
+# Fields a public (anonymous) caller may see for a booking looked up by its
+# reference code. Never includes contact details, internal notes or staff data.
+PUBLIC_BOOKING_FIELDS = (
+    "reference_code", "status", "service_type", "trip_type",
+    "pickup_location", "dropoff_location", "pickup_date", "pickup_time",
+    "return_date", "return_time", "passengers", "luggage", "vehicle_preference",
+    "full_name", "estimated_quote", "final_price", "transportation_fare", "currency",
+    "payment_method", "payment_status", "gratuity_submitted_at",
+)
+
+
+def _public_booking_view(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: row.get(k) for k in PUBLIC_BOOKING_FIELDS}
+
+
+def _csv_cell(value: Any) -> str:
+    """Quote a CSV cell and neutralise spreadsheet formulas (=, +, -, @)."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        text = "'" + text
+    return '"' + text.replace('"', '""') + '"'
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
-@router.get("/export")
+@router.get("/export", dependencies=[Depends(require_admin)])
 async def export_bookings_csv():
     rows = await fetch_all("""
         SELECT reference_code, full_name, email, phone, service_type, pickup_location, dropoff_location,
@@ -48,11 +73,11 @@ async def export_bookings_csv():
     """)
 
     csv_lines = ["Reference Code,Client Name,Email,Phone,Service,Pickup,Destination,Date,Time,Passengers,Luggage,Vehicle,Status,Submitted At"]
+    cols = ("reference_code", "full_name", "email", "phone", "service_type", "pickup_location",
+            "dropoff_location", "pickup_date", "pickup_time", "passengers", "luggage",
+            "vehicle_preference", "status", "created_at")
     for b in rows:
-        pickup = (b.get("pickup_location") or "").replace('"', '""')
-        dropoff = (b.get("dropoff_location") or "").replace('"', '""')
-        line = f'"{b.get("reference_code")}","{b.get("full_name")}","{b.get("email")}","{b.get("phone")}","{b.get("service_type")}","{pickup}","{dropoff}","{b.get("pickup_date")}","{b.get("pickup_time")}",{b.get("passengers", 1)},{b.get("luggage", 1)},"{b.get("vehicle_preference")}","{b.get("status")}","{b.get("created_at")}"'
-        csv_lines.append(line)
+        csv_lines.append(",".join(_csv_cell(b.get(c)) for c in cols))
 
     csv_content = "\n".join(csv_lines) + "\n"
     return Response(
@@ -61,8 +86,8 @@ async def export_bookings_csv():
         headers={"Content-Disposition": 'attachment; filename="everest_bookings_export.csv"'}
     )
 
-@router.get("")
-@router.get("/")
+@router.get("", dependencies=[Depends(require_staff)])
+@router.get("/", dependencies=[Depends(require_staff)])
 async def get_bookings(
     status: Optional[str] = None,
     date: Optional[str] = None,
@@ -105,9 +130,44 @@ async def get_bookings(
     sql += " ORDER BY created_at DESC;"
     return await fetch_all(sql, *params)
 
+async def _server_quote_for_public_booking(data: Dict[str, Any], trip_type: str) -> Optional[Dict[str, Any]]:
+    """
+    Price a public booking with the same server logic the quote widget uses.
+    The booking form may have quoted with or without the explicit airport code
+    (depending on pickup mode), so both legitimate server quotes are computed.
+    If the client's displayed total matches one of them, that one is used;
+    otherwise the server falls back to the airport-code quote. Client numbers
+    are only ever used to choose between server-computed prices.
+    """
+    hourly = trip_type == "hourly" or "hourly" in str(data.get("service_type") or "").lower()
+    base = {
+        "service_type": data.get("service_type") or "Airport Transportation",
+        "trip_type": trip_type,
+        "pickup_location": data.get("pickup_location") or "",
+        "dropoff_location": data.get("dropoff_location") or "",
+        "vehicle_type": "suv",
+        "duration_hours": data.get("duration_hours") or 3,
+    }
+    candidates = []
+    try:
+        if data.get("airport_code") and not hourly:
+            candidates.append(await calculate_instant_quote({**base, "airport_code": data.get("airport_code")}))
+        candidates.append(await calculate_instant_quote({**base, "airport_code": ""}))
+    except Exception:
+        return None
+    try:
+        claimed = float(data.get("estimated_quote"))
+    except (TypeError, ValueError):
+        claimed = None
+    if claimed is not None:
+        for quote in candidates:
+            if abs(float(quote.get("estimated_total") or 0) - claimed) < 0.01:
+                return quote
+    return candidates[0] if candidates else None
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 @router.post("/", status_code=status.HTTP_201_CREATED)
-async def create_booking(data: Dict[str, Any]):
+async def create_booking(data: Dict[str, Any], request: Request, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
     req_fields = ["pickup_location", "dropoff_location", "pickup_date", "pickup_time", "full_name", "email", "phone"]
     for f in req_fields:
         if not data.get(f):
@@ -119,27 +179,36 @@ async def create_booking(data: Dict[str, Any]):
     valid_flight_types = ["arrival", "departure"]
     flight_type = data.get("flight_type") if data.get("flight_type") in valid_flight_types else None
 
-    year = datetime.now().year
-    ref_code = data.get("reference_code") or f"EEL-{year}-{random.randint(10000, 99999)}"
+    staff_request = is_staff(user)
+    if not staff_request:
+        # Public submissions: limit volume per client IP.
+        await rate_limiter.check(f"booking:{get_client_ip(request)}", max_requests=5, window_seconds=600)
 
-    quote_breakdown = data.get("quote_breakdown")
-    if quote_breakdown and isinstance(quote_breakdown, dict):
-        quote_breakdown_json = json.dumps(quote_breakdown)
-    else:
-        quote_breakdown_json = json.dumps({
-            "total": 0.0,
-            "base_fare": 0.0,
-            "airport_fee": 0.0,
-            "meet_greet_fee": 0.0,
-            "tolls_estimated": 0.0,
-            "chauffeur_gratuity": 0.0
-        })
-
-    estimated_val = float(data["estimated_quote"]) if data.get("estimated_quote") is not None else None
-    final_val = float(data["final_price"]) if data.get("final_price") is not None else None
-    transport_fare = float(data["transportation_fare"]) if data.get("transportation_fare") is not None else (final_val if final_val is not None else estimated_val)
     pay_method = data.get("payment_method") if data.get("payment_method") in ["card", "cash"] else "card"
-    pay_status = data.get("payment_status") or "pending"
+
+    if staff_request:
+        # Admin manual booking: staff may set prices, status and payment state (audit logged below).
+        quote_breakdown = data.get("quote_breakdown")
+        quote_breakdown_json = json.dumps(quote_breakdown if isinstance(quote_breakdown, dict) else {
+            "total": 0.0, "base_fare": 0.0, "airport_fee": 0.0,
+            "meet_greet_fee": 0.0, "tolls_estimated": 0.0, "chauffeur_gratuity": 0.0
+        })
+        estimated_val = float(data["estimated_quote"]) if data.get("estimated_quote") is not None else None
+        final_val = float(data["final_price"]) if data.get("final_price") is not None else None
+        transport_fare = float(data["transportation_fare"]) if data.get("transportation_fare") is not None else (final_val if final_val is not None else estimated_val)
+        pay_status = data.get("payment_status") or "pending"
+        booking_status = data.get("status") or "New Request"
+        internal_notes = data.get("internal_notes") or ""
+    else:
+        # Public submissions: never trust client-supplied money, status or staff fields.
+        server_quote = await _server_quote_for_public_booking(data, trip_type)
+        estimated_val = server_quote["estimated_total"] if server_quote else None
+        final_val = None
+        transport_fare = estimated_val
+        quote_breakdown_json = json.dumps(server_quote or {})
+        pay_status = "pending"
+        booking_status = "New Request"
+        internal_notes = ""
 
     insert_sql = """
         INSERT INTO bookings (
@@ -175,10 +244,9 @@ async def create_booking(data: Dict[str, Any]):
             created_at, updated_at;
     """
 
-    res = await fetch_one(
-        insert_sql,
-        ref_code,
-        data.get("status") or "New Request",
+    insert_args = [
+        None,  # reference_code, generated below
+        booking_status,
         data.get("service_type") or "Airport Transportation",
         trip_type,
         data["pickup_location"].strip(),
@@ -209,7 +277,7 @@ async def create_booking(data: Dict[str, Any]):
         data.get("passenger_name"),
         data.get("passenger_phone"),
         data.get("billing_reference"),
-        data.get("internal_notes") or "",
+        internal_notes,
         estimated_val,
         final_val,
         int(data.get("duration_hours", 3)),
@@ -218,8 +286,26 @@ async def create_booking(data: Dict[str, Any]):
         pay_status,
         transport_fare,
         transport_fare
-    )
+    ]
 
+    # Reference codes are generated only on the server; client values are ignored.
+    res = None
+    for _ in range(5):
+        insert_args[0] = generate_reference_code()
+        try:
+            res = await fetch_one(insert_sql, *insert_args)
+            break
+        except asyncpg.UniqueViolationError:
+            continue
+    if res is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Unable to allocate a booking reference. Please try again.")
+
+    if staff_request:
+        await log_activity(
+            "Manual Booking Created",
+            f"{res['reference_code']} created by staff (fare {transport_fare}, status {booking_status}, payment {pay_status})",
+            user.get("email"), user.get("full_name")
+        )
     await log_activity("New Booking Request", f"Client: {res['full_name']} ({res['reference_code']})")
     
     # Non-blocking email dispatch
@@ -229,8 +315,12 @@ async def create_booking(data: Dict[str, Any]):
     return res
 
 @router.get("/{id}")
-async def get_booking(id: str):
+async def get_booking(id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    staff = is_staff(user)
     is_numeric = id.isdigit()
+    if is_numeric and not staff:
+        # Numeric database IDs are enumerable; only signed-in staff may use them.
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
     sql = f"""
         SELECT id, uuid, reference_code, status, service_type, trip_type, pickup_location, dropoff_location,
                pickup_date::text AS pickup_date, pickup_time::text AS pickup_time,
@@ -252,7 +342,7 @@ async def get_booking(id: str):
     res = await fetch_one(sql, *params)
     if not res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
-    return res
+    return res if staff else _public_booking_view(res)
 
 async def update_booking_handler(id: str, data: Dict[str, Any]):
     is_numeric = id.isdigit()
@@ -353,15 +443,15 @@ async def update_booking_handler(id: str, data: Dict[str, Any]):
     return updated
 
 @router.patch("/{id}")
-async def patch_booking(id: str, data: Dict[str, Any], current_user: dict = Depends(get_current_user)):
+async def patch_booking(id: str, data: Dict[str, Any], current_user: dict = Depends(require_staff)):
     return await update_booking_handler(id, data)
 
 @router.put("/{id}")
-async def put_booking(id: str, data: Dict[str, Any], current_user: dict = Depends(get_current_user)):
+async def put_booking(id: str, data: Dict[str, Any], current_user: dict = Depends(require_staff)):
     return await update_booking_handler(id, data)
 
 @router.delete("/{id}")
-async def delete_booking(id: str, current_user: dict = Depends(get_current_user)):
+async def delete_booking(id: str, current_user: dict = Depends(require_admin)):
     is_numeric = id.isdigit()
     delete_sql = f"DELETE FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} RETURNING *;"
     params = [int(id), id] if is_numeric else [id]
@@ -433,7 +523,7 @@ def _build_receipt_payload(row: Dict[str, Any], gratuity_row: Optional[Dict[str,
     }
 
 @router.get("/gratuities/summary")
-async def get_gratuities_summary(current_user: dict = Depends(get_current_user)):
+async def get_gratuities_summary(current_user: dict = Depends(require_staff)):
     rows = await fetch_all("""
         SELECT g.*, b.reference_code, b.full_name, b.pickup_date::text AS pickup_date, b.transportation_fare
         FROM driver_gratuities g
@@ -448,19 +538,29 @@ async def get_gratuities_summary(current_user: dict = Depends(get_current_user))
     }
 
 @router.get("/{id}/receipt")
-async def get_booking_receipt(id: str):
+async def get_booking_receipt(id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    staff = is_staff(user)
     is_numeric = id.isdigit()
+    if is_numeric and not staff:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
     sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
     params = [int(id), id] if is_numeric else [id]
     row = await fetch_one(sql, *params)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
     grat_row = await fetch_one("SELECT * FROM driver_gratuities WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 1;", row["id"])
-    return _build_receipt_payload(row, grat_row)
+    payload = _build_receipt_payload(row, grat_row)
+    if not staff:
+        payload.pop("email", None)
+        payload.pop("phone", None)
+    return payload
 
 @router.post("/{id}/gratuity")
 async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
-    is_numeric = id.isdigit()
+    if id.isdigit():
+        # Public endpoint: bookings are addressed by reference code only.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    is_numeric = False
     sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
     params = [int(id), id] if is_numeric else [id]
     current = await fetch_one(sql, *params)
@@ -476,7 +576,7 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
 
     # Security check 2: Prevent duplicate gratuity payments
     existing_grat = await fetch_one(
-        "SELECT id FROM driver_gratuities WHERE booking_id = $1 AND payment_status IN ('paid', 'recorded') LIMIT 1;",
+        "SELECT id FROM driver_gratuities WHERE booking_id = $1 AND payment_status IN ('paid', 'recorded', 'pending') LIMIT 1;",
         current["id"]
     )
     if existing_grat:
@@ -486,9 +586,8 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
         )
 
     # Calculate percentage strictly on eligible transportation fare (excluding tolls/parking/taxes)
+    # The fare always comes from the stored booking, never from the request.
     transport_fare = float(current.get("transportation_fare") or current.get("final_price") or current.get("estimated_quote") or 0.0)
-    if transport_fare <= 0 and data.get("transportation_fare") is not None:
-        transport_fare = float(data["transportation_fare"])
 
     gratuity_method = (data.get("gratuity_method") or "none").lower()
     if gratuity_method in ["cash", "cash_to_driver"]:
@@ -530,7 +629,8 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
         gratuity_type = "none"
 
     grat_ref = f"GRAT-{current['reference_code']}-{int(time.time())}"
-    grat_status = "paid" if normalized_method == "card" else "recorded"
+    # A card gratuity is only an intent until a verified Stripe webhook confirms payment.
+    grat_status = "pending" if normalized_method == "card" else "recorded"
 
     grat_row = await fetch_one(
         """
@@ -550,42 +650,33 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
         grat_ref
     )
 
-    garage = float(current.get("garage_travel_charge") or 0.0)
-    tolls = float(current.get("tolls_amount") or 0.0)
-    parking = float(current.get("parking_amount") or 0.0)
-    other_fees = float(current.get("additional_fees") or 0.0)
-    total_company = round(transport_fare + garage + tolls + parking + other_fees, 2)
-    total_card_charged = round(total_company + (gratuity_amt if normalized_method == "card" else 0.0), 2)
-    new_payment_status = "paid" if (normalized_method == "card" or payment_method == "card") else (current.get("payment_status") or "pending")
-
+    # The booking's fare, payment_status and total_charged are NOT changed here:
+    # a gratuity submission is not proof of payment.
     updated = await fetch_one(
         """
         UPDATE bookings
-        SET transportation_fare = $1,
-            gratuity_percentage = $2,
-            gratuity_amount = $3,
-            gratuity_method = $4,
-            payment_method = $5,
-            payment_status = $6,
-            total_charged = $7,
+        SET gratuity_percentage = $1,
+            gratuity_amount = $2,
+            gratuity_method = $3,
+            payment_method = $4,
             gratuity_submitted_at = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = $8
+        WHERE id = $5
         RETURNING *;
         """,
-        round(transport_fare, 2),
         gratuity_pct,
         gratuity_amt,
         normalized_method,
         payment_method,
-        new_payment_status,
-        total_card_charged,
         current["id"]
     )
 
     await log_activity(
         "Post-Trip Gratuity Recorded",
-        f"{updated['reference_code']}: Fare ${transport_fare:.2f}, Driver Gratuity ${gratuity_amt:.2f} ({normalized_method}, ref {grat_ref})"
+        f"{updated['reference_code']}: Fare ${transport_fare:.2f}, Driver Gratuity ${gratuity_amt:.2f} ({normalized_method}, {grat_status}, ref {grat_ref})"
     )
 
-    return _build_receipt_payload(updated, grat_row)
+    payload = _build_receipt_payload(updated, grat_row)
+    payload.pop("email", None)
+    payload.pop("phone", None)
+    return payload

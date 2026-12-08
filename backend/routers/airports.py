@@ -1,8 +1,10 @@
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, status, Response, Depends
 from typing import Dict, Any, List
 from backend.db import fetch_all, fetch_one, execute, fetch_val
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
+
+from backend.dependencies import require_admin, require_staff
 
 router = APIRouter(prefix="/airports", tags=["airports"])
 
@@ -37,8 +39,8 @@ async def get_airports(response: Response):
     response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return formatted
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
+@router.post("/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 async def create_airport(a: Dict[str, Any]):
     next_order = a.get("display_order")
     if not next_order:
@@ -100,23 +102,13 @@ async def update_airport_handler(id: str, a: Dict[str, Any]):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Airport not found.")
 
     field_map = {
-        "code": "code",
-        "name": "name",
-        "city": "city",
-        "hubType": "hub_type",
-        "hub_type": "hub_type",
-        "base_rate": "base_rate",
-        "est_time": "est_time",
-        "est_distance": "est_distance",
-        "serviceDetails": "service_details",
-        "service_details": "service_details",
-        "pickupInfo": "pickup_info",
-        "pickup_info": "pickup_info",
-        "dropoffInfo": "dropoff_info",
-        "dropoff_info": "dropoff_info",
-        "image": "image",
-        "is_active": "is_active",
-        "display_order": "display_order"
+        "code": "code", "name": "name", "city": "city",
+        "hubType": "hub_type", "hub_type": "hub_type",
+        "base_rate": "base_rate", "est_time": "est_time", "est_distance": "est_distance",
+        "serviceDetails": "service_details", "service_details": "service_details",
+        "pickupInfo": "pickup_info", "pickup_info": "pickup_info",
+        "dropoffInfo": "dropoff_info", "dropoff_info": "dropoff_info",
+        "image": "image", "is_active": "is_active", "display_order": "display_order"
     }
 
     updates = []
@@ -140,15 +132,15 @@ async def update_airport_handler(id: str, a: Dict[str, Any]):
     await log_activity("Airport Updated", f"Updated airport: {formatted['code']}")
     return formatted
 
-@router.put("/{id}")
+@router.put("/{id}", dependencies=[Depends(require_admin)])
 async def put_airport(id: str, a: Dict[str, Any]):
     return await update_airport_handler(id, a)
 
-@router.patch("/{id}")
+@router.patch("/{id}", dependencies=[Depends(require_admin)])
 async def patch_airport(id: str, a: Dict[str, Any]):
     return await update_airport_handler(id, a)
 
-@router.delete("/{id}")
+@router.delete("/{id}", dependencies=[Depends(require_admin)])
 async def delete_airport(id: str):
     is_numeric = id.isdigit()
     delete_sql = f"DELETE FROM airports WHERE {'id = $1::bigint OR UPPER(code) = UPPER($2)' if is_numeric else 'UPPER(code) = UPPER($1)'} RETURNING *;"

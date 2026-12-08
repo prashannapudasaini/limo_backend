@@ -1,9 +1,11 @@
 import re
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, status, Response, Depends
 from typing import Dict, Any, List
 from backend.db import fetch_all, fetch_one, execute, fetch_val
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
+
+from backend.dependencies import require_admin, require_staff
 
 router = APIRouter(prefix="/services", tags=["services"])
 
@@ -34,8 +36,8 @@ async def get_services(response: Response):
     response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return formatted
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
+@router.post("/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 async def create_service(s: Dict[str, Any]):
     next_order = s.get("display_order")
     if not next_order:
@@ -97,19 +99,11 @@ async def update_service_handler(id: str, s: Dict[str, Any]):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found.")
 
     field_map = {
-        "slug": "slug",
-        "title": "title",
-        "serviceParam": "service_param",
-        "service_param": "service_param",
-        "category": "category",
-        "price_display": "price_display",
-        "hourly_rate": "hourly_rate",
-        "description": "description",
-        "benefits": "benefits",
-        "image": "image",
-        "featured": "featured",
-        "is_active": "is_active",
-        "display_order": "display_order"
+        "slug": "slug", "title": "title", "serviceParam": "service_param",
+        "service_param": "service_param", "category": "category",
+        "price_display": "price_display", "hourly_rate": "hourly_rate",
+        "description": "description", "benefits": "benefits", "image": "image",
+        "featured": "featured", "is_active": "is_active", "display_order": "display_order"
     }
 
     updates = []
@@ -132,15 +126,15 @@ async def update_service_handler(id: str, s: Dict[str, Any]):
     await log_activity("Service Updated", f"Updated service: \"{formatted['title']}\"")
     return formatted
 
-@router.put("/{id}")
+@router.put("/{id}", dependencies=[Depends(require_admin)])
 async def put_service(id: str, s: Dict[str, Any]):
     return await update_service_handler(id, s)
 
-@router.patch("/{id}")
+@router.patch("/{id}", dependencies=[Depends(require_admin)])
 async def patch_service(id: str, s: Dict[str, Any]):
     return await update_service_handler(id, s)
 
-@router.delete("/{id}")
+@router.delete("/{id}", dependencies=[Depends(require_admin)])
 async def delete_service(id: str):
     is_numeric = id.isdigit()
     delete_sql = f"DELETE FROM services WHERE {'id = $1::bigint OR slug = $2' if is_numeric else 'slug = $1'} RETURNING *;"

@@ -1,10 +1,12 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from backend.db import fetch_one, fetch_all
+
+from backend.dependencies import require_admin, require_staff
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
-@router.get("")
-@router.get("/")
+@router.get("", dependencies=[Depends(require_staff)])
+@router.get("/", dependencies=[Depends(require_staff)])
 async def get_dashboard_stats():
     booking_counts = await fetch_one("""
         SELECT 

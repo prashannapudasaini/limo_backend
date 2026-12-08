@@ -1,13 +1,15 @@
 import time
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends
 from typing import Dict, Any, List, Optional
 from backend.db import fetch_all, fetch_one, execute
 from backend.utils.logger import log_activity
 
+from backend.dependencies import require_admin, require_staff
+
 router = APIRouter(prefix="/media", tags=["media"])
 
-@router.get("")
-@router.get("/")
+@router.get("", dependencies=[Depends(require_staff)])
+@router.get("/", dependencies=[Depends(require_staff)])
 async def get_media(category: Optional[str] = None, search: Optional[str] = None):
     sql = """
         SELECT id, name, url, category, title, alt, size, format, width, height, created_at
@@ -29,8 +31,8 @@ async def get_media(category: Optional[str] = None, search: Optional[str] = None
     sql += " ORDER BY created_at DESC;"
     return await fetch_all(sql, *params)
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
+@router.post("/", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 async def create_media(m: Dict[str, Any]):
     med_id = m.get("id") or f"med-{int(time.time() * 1000)}"
     insert_sql = """
@@ -64,13 +66,8 @@ async def update_media_handler(id: str, m: Dict[str, Any]):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media photograph not found.")
 
     field_map = {
-        "name": "name",
-        "url": "url",
-        "category": "category",
-        "title": "title",
-        "alt": "alt",
-        "size": "size",
-        "format": "format"
+        "name": "name", "url": "url", "category": "category",
+        "title": "title", "alt": "alt", "size": "size", "format": "format"
     }
 
     updates = []
@@ -89,15 +86,15 @@ async def update_media_handler(id: str, m: Dict[str, Any]):
     await log_activity("Media Updated", f"Updated metadata for \"{updated['name']}\"")
     return updated
 
-@router.put("/{id}")
+@router.put("/{id}", dependencies=[Depends(require_admin)])
 async def put_media(id: str, m: Dict[str, Any]):
     return await update_media_handler(id, m)
 
-@router.patch("/{id}")
+@router.patch("/{id}", dependencies=[Depends(require_admin)])
 async def patch_media(id: str, m: Dict[str, Any]):
     return await update_media_handler(id, m)
 
-@router.delete("/{id}")
+@router.delete("/{id}", dependencies=[Depends(require_admin)])
 async def delete_media(id: str):
     removed = await fetch_one("DELETE FROM media WHERE id = $1 RETURNING *;", id)
     if not removed:

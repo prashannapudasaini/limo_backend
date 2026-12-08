@@ -1,6 +1,6 @@
 import asyncio
 import re
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, status, Depends
 from typing import Dict, Any, List, Optional
 from backend.db import fetch_all, fetch_one, execute
 from backend.utils.logger import log_activity
@@ -9,10 +9,12 @@ from backend.utils.rate_limiter import rate_limiter, get_client_ip
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+from backend.dependencies import require_admin, require_staff
+
 router = APIRouter(tags=["contacts"])
 
-@router.get("/contact")
-@router.get("/messages")
+@router.get("/contact", dependencies=[Depends(require_staff)])
+@router.get("/messages", dependencies=[Depends(require_staff)])
 async def get_contacts(search: Optional[str] = None, date: Optional[str] = None):
     sql = """
         SELECT id, name, email, phone, subject, message, is_read, internal_notes, responded_by, created_at, updated_at
@@ -82,8 +84,8 @@ async def submit_contact(c: Dict[str, Any], request: Request):
         "message": "Thank you for reaching out. Our team has received your message."
     }
 
-@router.patch("/contact/{id}/read")
-@router.patch("/messages/{id}/read")
+@router.patch("/contact/{id}/read", dependencies=[Depends(require_staff)])
+@router.patch("/messages/{id}/read", dependencies=[Depends(require_staff)])
 async def toggle_contact_read(id: int):
     updated = await fetch_one(
         """
@@ -122,18 +124,18 @@ async def update_contact_handler(id: int, body: Dict[str, Any]):
     update_sql = f"UPDATE contacts SET {', '.join(updates)} WHERE id = ${len(params)} RETURNING *;"
     return await fetch_one(update_sql, *params)
 
-@router.patch("/contact/{id}")
-@router.patch("/messages/{id}")
+@router.patch("/contact/{id}", dependencies=[Depends(require_staff)])
+@router.patch("/messages/{id}", dependencies=[Depends(require_staff)])
 async def patch_contact(id: int, body: Dict[str, Any]):
     return await update_contact_handler(id, body)
 
-@router.put("/contact/{id}")
-@router.put("/messages/{id}")
+@router.put("/contact/{id}", dependencies=[Depends(require_staff)])
+@router.put("/messages/{id}", dependencies=[Depends(require_staff)])
 async def put_contact(id: int, body: Dict[str, Any]):
     return await update_contact_handler(id, body)
 
-@router.delete("/contact/{id}")
-@router.delete("/messages/{id}")
+@router.delete("/contact/{id}", dependencies=[Depends(require_admin)])
+@router.delete("/messages/{id}", dependencies=[Depends(require_admin)])
 async def delete_contact(id: int):
     removed = await fetch_one("DELETE FROM contacts WHERE id = $1 RETURNING *;", id)
     if not removed:

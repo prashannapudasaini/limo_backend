@@ -1,9 +1,11 @@
 import json
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, status, Response, Depends
 from typing import Dict, Any, List
 from backend.db import fetch_all, fetch_one, execute
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
+
+from backend.dependencies import require_admin, require_staff
 
 router = APIRouter(prefix="/pages", tags=["pages"])
 
@@ -65,10 +67,10 @@ async def update_page_handler(id: str, body: Dict[str, Any]):
     await log_activity("Page Updated", f"CMS updated page: \"{updated['name']}\"")
     return updated
 
-@router.put("/{id}")
+@router.put("/{id}", dependencies=[Depends(require_admin)])
 async def put_page(id: str, body: Dict[str, Any]):
     return await update_page_handler(id, body)
 
-@router.patch("/{id}")
+@router.patch("/{id}", dependencies=[Depends(require_admin)])
 async def patch_page(id: str, body: Dict[str, Any]):
     return await update_page_handler(id, body)

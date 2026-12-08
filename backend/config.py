@@ -1,3 +1,4 @@
+import hashlib
 import os
 from typing import List
 from pydantic_settings import BaseSettings
@@ -12,7 +13,7 @@ class Settings(BaseSettings):
     PGUSER: str = os.getenv("PGUSER", "postgres")
     PGPASSWORD: str = os.getenv("PGPASSWORD", "root")
     
-    JWT_SECRET: str = os.getenv("JWT_SECRET", "everest-executive-limo-super-secret-jwt-key-2026-production")
+    JWT_SECRET: str = os.getenv("JWT_SECRET", "")
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_DAYS: int = 7
     
@@ -39,4 +40,33 @@ class Settings(BaseSettings):
             return ["http://localhost:5173", "http://127.0.0.1:5173"]
         return [origin.strip() for origin in self.CLIENT_URL.split(",") if origin.strip()]
 
+# SHA-256 fingerprints of JWT secrets that have been published in this project's
+# public repositories (old defaults). They are stored as hashes so the values are
+# not repeated here. Any of them, a missing secret, or a short one is refused.
+_PUBLISHED_JWT_SECRET_SHA256 = {
+    "51a412a40447dd5eefea998dde59134714718213866534118795e8335d785aec",
+    "ccbeb8cf3c41790e2beea00bac46623e5f05184ec811e63165e843e13230030b",
+}
+_MIN_JWT_SECRET_LENGTH = 32
+
+
+def validate_jwt_secret(secret: str) -> None:
+    """Refuse to start with a missing, short or publicly known JWT secret."""
+    value = (secret or "").strip()
+    if not value:
+        raise RuntimeError(
+            "JWT_SECRET is not set. Generate one with: "
+            "python -c \"import secrets; print(secrets.token_urlsafe(64))\" and add it to .env"
+        )
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() in _PUBLISHED_JWT_SECRET_SHA256:
+        raise RuntimeError(
+            "JWT_SECRET is a publicly known default and must be rotated before the server can start."
+        )
+    if len(value) < _MIN_JWT_SECRET_LENGTH:
+        raise RuntimeError(
+            f"JWT_SECRET must be at least {_MIN_JWT_SECRET_LENGTH} characters long."
+        )
+
+
 settings = Settings()
+validate_jwt_secret(settings.JWT_SECRET)
