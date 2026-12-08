@@ -1,0 +1,2 @@
+# /etc/sudoers.d/everest-deploy  (install with: visudo -cf this-file && cp ... && chmod 440)
+deploy ALL=(root) NOPASSWD: /bin/systemctl restart everest-api@production, /bin/systemctl restart everest-api@staging

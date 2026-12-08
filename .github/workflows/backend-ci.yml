@@ -1,0 +1,66 @@
+name: Backend CI
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_PGHOST: localhost
+      TEST_PGPORT: "5432"
+      TEST_PGUSER: postgres
+      TEST_PGPASSWORD: ci-only-password
+      TEST_PGDATABASE: everest_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get install -y --no-install-recommends postgresql-client
+      - run: pip install -r requirements.txt -r requirements-dev.txt ruff pip-audit
+      - name: Lint
+        run: ruff check .
+      - name: No real secrets or published defaults in the repo
+        run: |
+          python - <<'PY'
+          import hashlib, re, subprocess, sys
+          from backend.config import _PUBLISHED_JWT_SECRET_SHA256 as bad
+          files = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split()
+          problems = [f for f in files if re.search(r"(^|/)\.env$", f)]
+          for f in files:
+              if not f.endswith((".py", ".env.example", ".md", ".txt", ".yml", ".sql", ".sh")):
+                  continue
+              for tok in re.findall(r"[A-Za-z0-9_\-]{24,}", open(f, errors="ignore").read()):
+                  if hashlib.sha256(tok.encode()).hexdigest() in bad:
+                      problems.append(f"{f}: published JWT secret")
+              if re.search(r"sk_live_[0-9A-Za-z]{10,}|whsec_[0-9A-Za-z]{20,}", open(f, errors="ignore").read()) and not f.startswith("tests/"):
+                  problems.append(f"{f}: Stripe secret")
+          print("\n".join(problems) or "clean"); sys.exit(1 if problems else 0)
+          PY
+        env:
+          JWT_SECRET: ci-only-${{ github.run_id }}-0123456789abcdefghijklmnop
+      - name: Tests (unit + integration on a throwaway Postgres)
+        run: pytest -q
+      - name: Dependency audit
+        run: pip-audit -r requirements.txt --strict

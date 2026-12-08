@@ -1,0 +1,48 @@
+name: Backend deploy
+
+# Manual only. "production" is a GitHub environment: on a private repo with a paid plan,
+# add required reviewers there; on the free plan this manual trigger is the gate.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: ./.github/workflows/backend-ci.yml
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload release and run the deploy script
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          ENV_NAME: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          rel="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          base="/srv/everest-api/$ENV_NAME"
+          ssh -i ~/.ssh/id_deploy "deploy@$SSH_HOST" "mkdir -p '$base/releases/$rel'"
+          rsync -az --exclude .git --exclude tests --exclude data --exclude '.github' \
+            -e "ssh -i ~/.ssh/id_deploy" ./ "deploy@$SSH_HOST:$base/releases/$rel/"
+          ssh -i ~/.ssh/id_deploy "deploy@$SSH_HOST" "bash '$base/releases/$rel/deploy/remote_deploy.sh' '$ENV_NAME' '$rel'"
