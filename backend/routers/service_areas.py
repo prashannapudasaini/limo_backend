@@ -1,6 +1,7 @@
+import asyncpg
 from fastapi import APIRouter, HTTPException, status, Depends
 from typing import Dict, Any
-from backend.db import fetch_all, fetch_one, execute
+from backend.db import fetch_all, fetch_one
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
 from backend.dependencies import require_admin
@@ -13,7 +14,11 @@ async def get_service_areas():
     cached = await cache.get("service_areas:all")
     if cached is not None:
         return cached
-    rows = await fetch_all("SELECT * FROM service_areas ORDER BY sort_order ASC, id ASC;")
+    # The schema column is display_order; older databases may still have sort_order.
+    try:
+        rows = await fetch_all("SELECT * FROM service_areas ORDER BY display_order ASC NULLS LAST, id ASC;")
+    except asyncpg.UndefinedColumnError:
+        rows = await fetch_all("SELECT * FROM service_areas ORDER BY sort_order ASC, id ASC;")
     await cache.set("service_areas:all", rows, ttl_seconds=300)
     return rows
 

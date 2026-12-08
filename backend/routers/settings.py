@@ -1,11 +1,11 @@
 import json
 from fastapi import APIRouter, HTTPException, status, Response, Depends
 from typing import Dict, Any
-from backend.db import fetch_one, execute
+from backend.db import fetch_one
 from backend.utils.logger import log_activity
 from backend.utils.cache import cache
 
-from backend.dependencies import require_admin, require_staff
+from backend.dependencies import require_admin
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 

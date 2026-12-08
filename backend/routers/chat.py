@@ -1,6 +1,6 @@
 import time
 import random
-from fastapi import APIRouter, Request, HTTPException, status
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from typing import Optional, List, Any
 from backend.db import fetch_one, execute

@@ -160,3 +160,23 @@ async def send_contact_notification_email(contact: Dict[str, Any]):
 
     success, err = await asyncio.to_thread(_send_smtp_sync, recipient, subject, html)
     await record_email_log(None, recipient, "contact_notification", subject, "sent" if success else "queued_dev", err)
+
+
+async def send_password_reset_email(to_email: str, full_name: str, reset_link: str):
+    """Single-use reset link. The token itself is never logged or stored in plain text."""
+    subject = "Reset your Everest Executive admin password"
+    html = f"""
+    <!DOCTYPE html>
+    <html><head><meta charset="utf-8"></head>
+    <body style="margin:0;padding:24px;background:#F5F4F1;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1C1B19;">
+      <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #E3E1DB;border-radius:12px;padding:28px;">
+        <h1 style="margin:0 0 12px 0;font-size:18px;font-weight:600;">Reset your password</h1>
+        <p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;">Hello {_esc(full_name)}, someone asked to reset the password for this admin account. The link works once and expires in 15 minutes.</p>
+        <p style="margin:0 0 20px 0;"><a href="{_esc(reset_link)}" style="display:inline-block;background:#7A5C22;color:#FFFFFF;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:14px;">Set a new password</a></p>
+        <p style="margin:0;font-size:12px;color:#5B5953;line-height:1.5;">If you did not ask for this, ignore this email. Your password stays the same.</p>
+      </div>
+    </body></html>
+    """
+    success, err = await asyncio.to_thread(_send_smtp_sync, to_email, subject, html)
+    await record_email_log(None, to_email, "password_reset", subject, "sent" if success else "queued_dev", err)
+    return success

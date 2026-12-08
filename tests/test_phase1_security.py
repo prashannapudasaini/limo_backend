@@ -6,7 +6,6 @@ Every test is a negative test -- it verifies that a vulnerability has been
 REMOVED, not that normal happy-paths work (those are integration tests).
 """
 import pytest
-from unittest.mock import patch, AsyncMock
 
 
 # ---------------------------------------------------------------------------
@@ -88,37 +87,40 @@ def test_c1_admin_route_rejects_dispatcher(client_as_dispatcher, method, path):
 
 
 # ---------------------------------------------------------------------------
-# C2 -- Password reset endpoint disabled
+# C2 -- Password reset requires a valid single-use token
 # ---------------------------------------------------------------------------
 
-def test_c2_reset_password_gone(client):
-    """/api/auth/reset-password must return 410 Gone."""
+def test_c2_reset_password_needs_token(client):
+    """The old email+code payload (no token) must be rejected, never succeed."""
     resp = client.post(
         "/api/auth/reset-password",
         json={"email": "x@x.com", "code": "12345", "new_password": "NewPass1!"},
     )
-    assert resp.status_code == 410, (
-        f"C2 FAIL: reset-password returned {resp.status_code}, expected 410"
+    assert resp.status_code == 422, f"C2 FAIL: tokenless reset returned {resp.status_code}"
+
+
+def test_c2_reset_password_unknown_token(client):
+    """A well-formed but unknown token must fail (mock DB finds no matching user)."""
+    resp = client.post(
+        "/api/auth/reset-password",
+        json={"token": "x" * 43, "new_password": "a-long-enough-password"},
     )
+    assert resp.status_code == 400, f"C2 FAIL: unknown token returned {resp.status_code}"
+
+
+def test_c2_reset_password_short_password(client):
+    resp = client.post("/api/auth/reset-password", json={"token": "x" * 43, "new_password": "short"})
+    assert resp.status_code == 422
 
 
 def test_c2_forgot_password_no_db_info(client):
-    """Forgot-password must not leak whether the email exists."""
-    resp = client.post(
-        "/api/auth/forgot-password", json={"email": "nonexistent@example.com"}
-    )
+    """Forgot-password gives one generic reply and never echoes or confirms the email."""
+    resp = client.post("/api/auth/forgot-password", json={"email": "nonexistent@example.com"})
     assert resp.status_code == 200
-    body = resp.json()
-    # Must not say "reset link sent" or anything implying DB lookup succeeded
-    msg = (body.get("message") or body.get("detail") or "").lower()
-    assert "reset" not in msg or "not available" in msg, (
-        f"C2 FAIL: forgot-password revealed reset path: {msg!r}"
-    )
+    msg = (resp.json().get("message") or "").lower()
+    assert "nonexistent@example.com" not in msg
+    assert msg.startswith("if that email belongs to an active admin account")
 
-
-# ---------------------------------------------------------------------------
-# C3 -- Backdoor token removed
-# ---------------------------------------------------------------------------
 
 def test_c3_backdoor_token_rejected(client, backdoor_token):
     """The old hardcoded service token must NOT grant access."""

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from backend.db import fetch_all
 
-from backend.dependencies import require_admin, require_staff
+from backend.dependencies import require_staff
 
 router = APIRouter(prefix="/activity", tags=["activity"])
 

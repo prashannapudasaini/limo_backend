@@ -47,8 +47,23 @@ class InMemoryRateLimiter:
 rate_limiter = InMemoryRateLimiter()
 
 def get_client_ip(request: Request) -> str:
-    """Extract real client IP considering forward headers if present."""
+    """
+    Client IP for rate limiting and logs.
+
+    Forwarding headers are only trusted when the direct peer is a configured proxy
+    (Nginx on the same host). Otherwise anyone could send a fresh X-Forwarded-For on
+    every request and never hit a rate limit.
+    """
+    from backend.config import settings  # local import: avoid import cycles at startup
+
+    peer = request.client.host if request.client else "127.0.0.1"
+    if peer not in settings.trusted_proxies:
+        return peer
+    real_ip = (request.headers.get("X-Real-IP") or "").strip()
+    if real_ip:
+        return real_ip
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "127.0.0.1"
+        # The right-most entry was appended by our proxy and cannot be forged by the client.
+        return forwarded.split(",")[-1].strip()
+    return peer

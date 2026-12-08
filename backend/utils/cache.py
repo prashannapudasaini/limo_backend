@@ -1,7 +1,6 @@
 import time
 import asyncio
 from typing import Any, Optional, Dict, Tuple
-from fastapi import Response
 
 class MemoryCache:
     def __init__(self):

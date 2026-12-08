@@ -15,7 +15,17 @@ class Settings(BaseSettings):
     
     JWT_SECRET: str = os.getenv("JWT_SECRET", "")
     JWT_ALGORITHM: str = "HS256"
-    JWT_EXPIRATION_DAYS: int = 7
+    # Admin sessions last one working day (was 7 days).
+    JWT_EXPIRATION_HOURS: int = int(os.getenv("JWT_EXPIRATION_HOURS", "12"))
+
+    # "production" turns off /docs and /redoc.
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
+    # Base URL used in emailed links (password reset).
+    PUBLIC_SITE_URL: str = os.getenv("PUBLIC_SITE_URL", "https://rideeverest.com")
+    # "Today", "this month" and the calendar follow the business's local time.
+    BUSINESS_TZ: str = os.getenv("BUSINESS_TZ", "America/New_York")
+    # Only these peers may set the client IP via X-Real-IP / X-Forwarded-For (Nginx on the same host).
+    TRUSTED_PROXIES: str = os.getenv("TRUSTED_PROXIES", "127.0.0.1,::1")
     
     CLIENT_URL: str = os.getenv(
         "CLIENT_URL",
@@ -33,6 +43,14 @@ class Settings(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str = os.getenv("STRIPE_WEBHOOK_SECRET", "")
 
     PORT: int = int(os.getenv("PORT", "5000"))
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() == "production"
+
+    @property
+    def trusted_proxies(self) -> List[str]:
+        return [p.strip() for p in self.TRUSTED_PROXIES.split(",") if p.strip()]
 
     @property
     def allowed_origins(self) -> List[str]:

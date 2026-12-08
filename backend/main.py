@@ -21,7 +21,9 @@ from backend.routers import (
     settings as app_settings,
     activity,
     chat,
-    payments
+    payments,
+    notifications,
+    admin_ops,
 )
 
 @asynccontextmanager
@@ -36,8 +38,10 @@ app = FastAPI(
     title="Everest Executive Limousine API",
     description="High-performance asynchronous FastAPI REST backend for Everest Executive Limousine platform, connected to PostgreSQL.",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # API docs are off in production (ENVIRONMENT=production); they list every admin route.
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
     lifespan=lifespan
 )
 
@@ -56,8 +60,7 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "Everest Executive Limousine FastAPI Server",
-        "database": f"PostgreSQL ({settings.PGDATABASE})",
-        "docs": "/docs",
+        "environment": "production" if settings.is_production else "non-production",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
@@ -78,6 +81,8 @@ api_router.include_router(app_settings.router)
 api_router.include_router(activity.router)
 api_router.include_router(chat.router)
 api_router.include_router(payments.router)
+api_router.include_router(notifications.router)
+api_router.include_router(admin_ops.router)
 
 app.include_router(api_router)
 

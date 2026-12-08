@@ -30,9 +30,10 @@ def parse_time(val: Any) -> Optional[time_type]:
             except Exception:
                 continue
     return None
-from backend.db import fetch_all, fetch_one, execute
+from backend.db import fetch_all, fetch_one
 from backend.utils.logger import log_activity
 from backend.utils.email import send_business_notification_email, send_customer_confirmation_email
+from backend.utils.notifications import notify, NEW_BOOKING, GRATUITY
 from backend.utils.references import generate_reference_code
 from backend.utils.rate_limiter import rate_limiter, get_client_ip
 from backend.routers.pricing import calculate_instant_quote
@@ -307,6 +308,18 @@ async def create_booking(data: Dict[str, Any], request: Request, user: Optional[
             user.get("email"), user.get("full_name")
         )
     await log_activity("New Booking Request", f"Client: {res['full_name']} ({res['reference_code']})")
+
+    # Customer requests notify the admin team; bookings staff enter themselves do not.
+    if not staff_request:
+        await notify(
+            NEW_BOOKING,
+            f"New request from {res['full_name']}",
+            event_key=f"booking:{res['id']}:created",
+            body=f"{res.get('service_type') or 'Trip'} · {res.get('pickup_date')} · {res['reference_code']}",
+            entity_type="booking",
+            entity_id=res["id"],
+            link="/admin/bookings?status=New%20Request",
+        )
     
     # Non-blocking email dispatch
     asyncio.create_task(send_business_notification_email(res))
@@ -674,6 +687,16 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
     await log_activity(
         "Post-Trip Gratuity Recorded",
         f"{updated['reference_code']}: Fare ${transport_fare:.2f}, Driver Gratuity ${gratuity_amt:.2f} ({normalized_method}, {grat_status}, ref {grat_ref})"
+    )
+
+    await notify(
+        GRATUITY,
+        f"Gratuity of ${gratuity_amt:.2f} on {updated['reference_code']}",
+        event_key=f"gratuity:{grat_row['id'] if grat_row else updated['id']}",
+        body=f"{normalized_method.replace('_', ' ')} · {grat_status}",
+        entity_type="booking",
+        entity_id=updated["id"],
+        link="/admin/payments",
     )
 
     payload = _build_receipt_payload(updated, grat_row)

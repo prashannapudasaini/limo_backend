@@ -1,0 +1,11 @@
+# Lint for real bugs: syntax errors, undefined names, unused imports/variables.
+target-version = "py312"
+line-length = 140
+extend-exclude = ["scripts/migrate.py", "scripts/test_api.py"]
+
+[lint]
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+# Pricing logic left untouched; two unused locals are harmless.
+"backend/routers/pricing.py" = ["F841"]

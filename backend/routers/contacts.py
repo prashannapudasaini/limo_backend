@@ -1,10 +1,11 @@
 import asyncio
 import re
 from fastapi import APIRouter, HTTPException, Request, status, Depends
-from typing import Dict, Any, List, Optional
-from backend.db import fetch_all, fetch_one, execute
+from typing import Dict, Any, Optional
+from backend.db import fetch_all, fetch_one
 from backend.utils.logger import log_activity
 from backend.utils.email import send_contact_notification_email
+from backend.utils.notifications import notify, CONTACT_MESSAGE
 from backend.utils.rate_limiter import rate_limiter, get_client_ip
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -79,6 +80,15 @@ async def submit_contact(c: Dict[str, Any], request: Request):
 
     await log_activity("Contact Enquiry Received", f"From: {res['name']} ({res['email']})")
     asyncio.create_task(send_contact_notification_email(res))
+    await notify(
+        CONTACT_MESSAGE,
+        f"Message from {res['name']}",
+        event_key=f"contact:{res['id']}:created",
+        body=(res.get("subject") or "")[:200],
+        entity_type="contact",
+        entity_id=res["id"],
+        link="/admin/messages",
+    )
     return {
         "success": True,
         "message": "Thank you for reaching out. Our team has received your message."

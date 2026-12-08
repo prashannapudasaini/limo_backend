@@ -1,12 +1,11 @@
-import hmac
-import hashlib
 import json
-from fastapi import APIRouter, HTTPException, Request, status, Depends
+from fastapi import APIRouter, HTTPException, Request, status
 from typing import Dict, Any
 from backend.config import settings
-from backend.db import fetch_one
-from backend.dependencies import get_current_user
+import asyncpg
+from backend.db import fetch_one, execute
 from backend.utils.logger import log_activity
+from backend.utils.notifications import notify, PAYMENT_RECEIVED
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -143,26 +142,56 @@ async def stripe_webhook(request: Request):
     # Verify HMAC signature or Stripe SDK
     try:
         import stripe  # type: ignore
-        event = stripe.Webhook.construct_event(
+        stripe.Webhook.construct_event(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
         )
+        # The SDK only verifies the signature. Read the verified payload as plain JSON:
+        # from stripe-python v15 an Event is no longer a dict and has no .get().
+        event = json.loads(payload)
     except ImportError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Stripe SDK is not installed.",
         )
-    except Exception as exc:
+    except Exception:
+        # Don't echo parser/signature details back to the caller.
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid webhook signature: {exc}",
+            detail="Invalid webhook signature.",
         )
 
-    if event.get("type") == "checkout.session.completed":
-        session_obj = event["data"]["object"]
-        meta = session_obj.get("metadata") or {}
-        ref_code = meta.get("reference_code")
+    event_id = event.get("id")
+    event_type = event.get("type") or "unknown"
+    obj = (event.get("data") or {}).get("object") or {}
+    meta = obj.get("metadata") or {}
+    ref_code = meta.get("reference_code")
+    amount = round(float(obj.get("amount_total") or obj.get("amount") or 0) / 100.0, 2) or None
+
+    # Idempotency: Stripe retries deliveries. The unique event id means each event is
+    # recorded once; a duplicate delivery is acknowledged without being applied again.
+    booking = await fetch_one("SELECT id FROM bookings WHERE reference_code = $1 LIMIT 1;", ref_code) if ref_code else None
+    try:
+        claimed = await fetch_one(
+            """
+            INSERT INTO payment_events (stripe_event_id, event_type, booking_id, reference_code, amount, currency)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            ON CONFLICT (stripe_event_id) DO UPDATE SET event_type = EXCLUDED.event_type
+            RETURNING id, processed_at;
+            """,
+            event_id, event_type, booking["id"] if booking else None, ref_code, amount,
+            (obj.get("currency") or "usd").upper(),
+        )
+    except asyncpg.UndefinedTableError:
+        claimed = {"id": None, "processed_at": None}  # migration 002 not applied yet: payment_reference guard below
+    # Only an event that finished processing counts as a duplicate. If an earlier attempt
+    # crashed midway, Stripe's retry processes it again (the payment_reference guard and the
+    # unique notification key keep that from applying anything twice).
+    if claimed.get("processed_at"):
+        return {"received": True, "duplicate": True}
+
+    if event_type == "checkout.session.completed" and obj.get("payment_status", "paid") == "paid":
         scope = meta.get("payment_scope")
-        payment_intent = session_obj.get("payment_intent") or session_obj.get("id")
+        payment_intent = obj.get("payment_intent") or obj.get("id")
 
         if ref_code and scope == "transportation_fare":
             existing = await fetch_one(
@@ -170,7 +199,7 @@ async def stripe_webhook(request: Request):
                 ref_code,
             )
             if existing and existing.get("payment_reference") != payment_intent:
-                amount_paid = round(float(session_obj.get("amount_total") or 0) / 100.0, 2)
+                amount_paid = amount or 0.0
                 await fetch_one(
                     """
                     UPDATE bookings
@@ -190,5 +219,17 @@ async def stripe_webhook(request: Request):
                     "Payment Verified (Webhook)",
                     f"Booking {ref_code} paid ${amount_paid:.2f} via Stripe ({payment_intent})",
                 )
+                await notify(
+                    PAYMENT_RECEIVED,
+                    f"Card payment of ${amount_paid:.2f} received",
+                    event_key=f"stripe:{event_id}",
+                    body=ref_code,
+                    entity_type="booking",
+                    entity_id=existing["id"],
+                    link="/admin/payments",
+                )
+
+    if claimed.get("id"):
+        await execute("UPDATE payment_events SET processed_at = now() WHERE id = $1;", claimed["id"])
 
     return {"received": True}

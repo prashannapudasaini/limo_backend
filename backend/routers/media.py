@@ -1,7 +1,7 @@
 import time
 from fastapi import APIRouter, HTTPException, status, Depends
-from typing import Dict, Any, List, Optional
-from backend.db import fetch_all, fetch_one, execute
+from typing import Dict, Any, Optional
+from backend.db import fetch_all, fetch_one
 from backend.utils.logger import log_activity
 
 from backend.dependencies import require_admin, require_staff

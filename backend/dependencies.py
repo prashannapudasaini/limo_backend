@@ -1,6 +1,8 @@
 from fastapi import Depends, HTTPException, status, Header
 from typing import Optional, Dict, Any, Callable
 from backend.utils.security import decode_access_token
+from datetime import datetime
+import asyncpg
 from backend.db import fetch_one
 
 # Role groups (user_role_enum: superadmin, manager, dispatcher, chauffeur).
@@ -30,15 +32,32 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> Dict[
             detail="Invalid or expired authorization token."
         )
 
-    user = await fetch_one(
-        "SELECT id, email, full_name, role, status FROM users WHERE id = $1 AND status = 'active';",
-        payload["id"]
-    )
+    try:
+        user = await fetch_one(
+            "SELECT id, email, full_name, role, status, password_changed_at FROM users WHERE id = $1 AND status = 'active';",
+            payload["id"]
+        )
+    except asyncpg.UndefinedColumnError:
+        # Database not yet migrated (003): fall back without the session-revocation check.
+        user = await fetch_one(
+            "SELECT id, email, full_name, role, status FROM users WHERE id = $1 AND status = 'active';",
+            payload["id"]
+        )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account inactive or session expired."
         )
+
+    # A password reset signs out every token issued before it.
+    changed = user.pop("password_changed_at", None)
+    if changed:
+        try:
+            changed_ts = datetime.fromisoformat(str(changed)).timestamp()
+            if float(payload.get("iat") or 0) < changed_ts - 1:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired. Please sign in again.")
+        except ValueError:
+            pass
 
     return user
 
