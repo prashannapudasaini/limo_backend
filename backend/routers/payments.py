@@ -5,7 +5,8 @@ from backend.config import settings
 import asyncpg
 from backend.db import fetch_one, execute
 from backend.utils.logger import log_activity
-from backend.utils.notifications import notify, PAYMENT_RECEIVED
+from backend.utils.notifications import notify, PAYMENT_RECEIVED, GRATUITY
+from backend.utils.email import send_gratuity_thanks_email
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -127,6 +128,77 @@ async def create_checkout_session(data: Dict[str, Any]):
     }
 
 
+async def _apply_gratuity_event(event_id: str, event_type: str, obj: Dict[str, Any]) -> None:
+    """Apply a verified Stripe event for a post-trip gratuity (separate from the company fare)."""
+    session_id = obj.get("id")
+    row = await fetch_one(
+        "SELECT * FROM driver_gratuities WHERE stripe_session_id = $1 LIMIT 1;", session_id
+    )
+    if not row:
+        return
+
+    if event_type == "checkout.session.expired":
+        await execute(
+            "UPDATE driver_gratuities SET payment_status = 'cancelled' "
+            "WHERE id = $1 AND payment_status = 'pending';",
+            row["id"],
+        )
+        return
+
+    if obj.get("payment_status", "paid") != "paid" or row["payment_status"] == "paid":
+        return
+    paid = round(float(obj.get("amount_total") or 0) / 100.0, 2)
+    expected = round(float(row["gratuity_amount"] or 0), 2)
+    if abs(paid - expected) > 0.005:
+        await log_activity(
+            "Gratuity Amount Mismatch",
+            f"Gratuity {row['payment_reference']}: Stripe reported ${paid:.2f}, expected ${expected:.2f}. Not applied.",
+        )
+        return
+
+    updated = await fetch_one(
+        """
+        UPDATE driver_gratuities
+        SET payment_status = 'paid', paid_at = now(), stripe_payment_intent = $2
+        WHERE id = $1 AND payment_status = 'pending'
+        RETURNING id;
+        """,
+        row["id"], obj.get("payment_intent"),
+    )
+    if not updated:
+        return  # already applied or cancelled; a duplicate delivery changes nothing
+
+    booking = await fetch_one(
+        """
+        UPDATE bookings
+        SET gratuity_percentage = $1, gratuity_amount = $2, gratuity_method = 'card',
+            gratuity_submitted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $3
+        RETURNING *;
+        """,
+        row["gratuity_percentage"], row["gratuity_amount"], row["booking_id"],
+    )
+    if not booking:
+        return
+    await log_activity(
+        "Gratuity Paid (Webhook)",
+        f"Booking {booking['reference_code']}: gratuity ${paid:.2f} via Stripe ({row['payment_reference']})",
+    )
+    await notify(
+        GRATUITY,
+        f"Card gratuity of ${paid:.2f} received",
+        event_key=f"stripe:{event_id}",
+        body=booking["reference_code"],
+        entity_type="booking",
+        entity_id=booking["id"],
+        link="/admin/payments",
+    )
+    try:
+        await send_gratuity_thanks_email(booking, paid)
+    except Exception:
+        pass  # the payment is already recorded; email problems must not fail the webhook
+
+
 @router.post("/webhook")
 async def stripe_webhook(request: Request):
     """Verify Stripe webhook signature and record verified payment status."""
@@ -188,6 +260,14 @@ async def stripe_webhook(request: Request):
     # unique notification key keep that from applying anything twice).
     if claimed.get("processed_at"):
         return {"received": True, "duplicate": True}
+
+    if meta.get("payment_scope") == "driver_gratuity" and event_type in (
+        "checkout.session.completed", "checkout.session.expired"
+    ):
+        await _apply_gratuity_event(event_id, event_type, obj)
+        if claimed.get("id"):
+            await execute("UPDATE payment_events SET processed_at = now() WHERE id = $1;", claimed["id"])
+        return {"received": True}
 
     if event_type == "checkout.session.completed" and obj.get("payment_status", "paid") == "paid":
         scope = meta.get("payment_scope")
