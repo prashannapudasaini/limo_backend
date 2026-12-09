@@ -24,6 +24,7 @@ from backend.routers import (
     payments,
     notifications,
     admin_ops,
+    reviews,
 )
 
 @asynccontextmanager
@@ -83,6 +84,7 @@ api_router.include_router(chat.router)
 api_router.include_router(payments.router)
 api_router.include_router(notifications.router)
 api_router.include_router(admin_ops.router)
+api_router.include_router(reviews.router)
 
 app.include_router(api_router)
 

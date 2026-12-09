@@ -32,6 +32,10 @@ class Settings(BaseSettings):
         "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,https://everestexecutivelimo.com,https://www.everestexecutivelimo.com"
     )
     
+    # Where new-booking and contact-form notifications are delivered.
+    # Set BUSINESS_NOTIFY_EMAIL in the server .env to the business inbox.
+    BUSINESS_NOTIFY_EMAIL: str = os.getenv("BUSINESS_NOTIFY_EMAIL") or "202322abl@gmail.com"
+
     SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USER: str = os.getenv("SMTP_USER", "")

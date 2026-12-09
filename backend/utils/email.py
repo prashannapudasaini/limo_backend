@@ -63,7 +63,7 @@ def _send_smtp_sync(to_email: str, subject: str, html_content: str):
         return False, str(err)
 
 async def send_business_notification_email(booking: Dict[str, Any]):
-    recipient = "202322abl@gmail.com"
+    recipient = settings.BUSINESS_NOTIFY_EMAIL
     ref = booking.get("reference_code", "EEL-BOOKING")
     subject = f"[NEW REQUEST] {ref} — {booking.get('full_name')} ({booking.get('service_type')})"
     
@@ -131,7 +131,7 @@ async def send_customer_confirmation_email(booking: Dict[str, Any]):
     await record_email_log(booking.get("id"), recipient, "customer_confirmation", subject, "sent" if success else "queued_dev", err)
 
 async def send_contact_notification_email(contact: Dict[str, Any]):
-    recipient = "202322abl@gmail.com"
+    recipient = settings.BUSINESS_NOTIFY_EMAIL
     subject = f"[NEW CONTACT MESSAGE] {contact.get('subject') or 'General Inquiry'} — {contact.get('name')}"
 
     html = f"""
