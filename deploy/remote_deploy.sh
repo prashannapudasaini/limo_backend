@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Runs ON THE VPS as the "deploy" user. Called by .github/workflows/backend-deploy.yml.
-#   remote_deploy.sh <staging|production> <release-dir-name>
+#   [API_BASE=/path] [API_SERVICE=unit] remote_deploy.sh <staging|production> <release-dir-name>
 #
-# Layout per environment (/srv/everest-api/<env>):
+# API_BASE defaults to /srv/everest-api/<env>, API_SERVICE to everest-api@<env>. On the
+# Contabo VPS they are /var/www/rideeverest/api and rideeverest-backend (deploy/CONTABO.md).
+#
+# Layout per environment ($API_BASE):
 #   releases/<ts>-<sha>/   one folder per release, each with its own .venv
 #   current -> releases/…  what systemd runs
 #   shared/.env            secrets, owned by deploy, mode 600 (never in git)
@@ -14,9 +17,12 @@
 set -euo pipefail
 
 ENV_NAME="$1"; REL="$2"
-BASE="/srv/everest-api/$ENV_NAME"
+BASE="${API_BASE:-/srv/everest-api/$ENV_NAME}"
 NEW="$BASE/releases/$REL"
-SERVICE="everest-api@$ENV_NAME"
+SERVICE="${API_SERVICE:-everest-api@$ENV_NAME}"
+[[ "$BASE" =~ ^/[A-Za-z0-9._/-]+$ && "$SERVICE" =~ ^[A-Za-z0-9@._-]+$ ]] || { echo "bad API_BASE or API_SERVICE"; exit 2; }
+PY="$(command -v python3.12 || command -v python3 || true)"
+[ -n "$PY" ] || { echo "no python3 on this server"; exit 2; }
 [[ "$ENV_NAME" =~ ^(staging|production)$ ]] || { echo "bad environment"; exit 2; }
 [ -d "$NEW" ] || { echo "release $NEW missing"; exit 2; }
 [ -f "$BASE/shared/.env" ] || { echo "$BASE/shared/.env missing"; exit 2; }
@@ -31,7 +37,7 @@ set -a; . "$BASE/shared/.env"; set +a
 PORT="${PORT:-5000}"
 
 log "installing $REL"
-python3.12 -m venv "$NEW/.venv"
+"$PY" -m venv "$NEW/.venv"
 "$NEW/.venv/bin/pip" install -q --upgrade pip
 "$NEW/.venv/bin/pip" install -q -r "$NEW/requirements.txt"
 ln -sfn "$BASE/shared/.env" "$NEW/.env"

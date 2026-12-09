@@ -1,2 +1,3 @@
 # /etc/sudoers.d/everest-deploy  (install with: visudo -cf this-file && cp ... && chmod 440)
-deploy ALL=(root) NOPASSWD: /bin/systemctl restart everest-api@production, /bin/systemctl restart everest-api@staging
+# Contabo: the live unit is rideeverest-backend. The everest-api@ lines are for the template unit.
+deploy ALL=(root) NOPASSWD: /bin/systemctl restart rideeverest-backend, /bin/systemctl restart everest-api@production, /bin/systemctl restart everest-api@staging

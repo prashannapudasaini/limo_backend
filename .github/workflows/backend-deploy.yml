@@ -1,21 +1,26 @@
 name: Backend deploy
 
-# Manual only. "production" is a GitHub environment: on a private repo with a paid plan,
-# add required reviewers there; on the free plan this manual trigger is the gate.
+# Push to main: lint, tests, secret scan and dependency audit must all pass (verify),
+# then the release ships to the Contabo VPS. The deploy job only runs once the repository
+# variable AUTO_DEPLOY is "true", the switch you flip after the one-time VPS setup
+# (deploy/CONTABO.md). Manual runs (Actions > Backend deploy > Run workflow) deploy
+# regardless of that switch.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:
         description: Where to deploy
         type: choice
-        options: [staging, production]
-        default: staging
+        options: [production, staging]
+        default: production
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-deploy-${{ inputs.environment }}
+  group: backend-deploy-${{ inputs.environment || 'production' }}
   cancel-in-progress: false
 
 jobs:
@@ -24,25 +29,46 @@ jobs:
 
   deploy:
     needs: verify
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.environment || 'production' }}
     steps:
       - uses: actions/checkout@v4
+
       - name: Upload release and run the deploy script
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           SSH_HOST: ${{ secrets.DEPLOY_HOST }}
           SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          ENV_NAME: ${{ inputs.environment }}
+          ENV_NAME: ${{ inputs.environment || 'production' }}
+          API_BASE: ${{ vars.API_BASE }}          # e.g. /var/www/rideeverest/api
+          API_SERVICE: ${{ vars.API_SERVICE }}    # e.g. rideeverest-backend
         run: |
           set -euo pipefail
+          : "${SSH_KEY:?secret DEPLOY_SSH_KEY is not set}" "${SSH_HOST:?secret DEPLOY_HOST is not set}" "${SSH_KNOWN_HOSTS:?secret DEPLOY_KNOWN_HOSTS is not set}"
+          base="${API_BASE:-/srv/everest-api/$ENV_NAME}"
+          svc="${API_SERVICE:-everest-api@$ENV_NAME}"
+          [[ "$base" =~ ^/[A-Za-z0-9._/-]+$ && "$svc" =~ ^[A-Za-z0-9@._-]+$ ]] || { echo "::error::API_BASE or API_SERVICE has unexpected characters"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           rel="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
-          base="/srv/everest-api/$ENV_NAME"
           ssh -i ~/.ssh/id_deploy "deploy@$SSH_HOST" "mkdir -p '$base/releases/$rel'"
           rsync -az --exclude .git --exclude tests --exclude data --exclude '.github' \
             -e "ssh -i ~/.ssh/id_deploy" ./ "deploy@$SSH_HOST:$base/releases/$rel/"
-          ssh -i ~/.ssh/id_deploy "deploy@$SSH_HOST" "bash '$base/releases/$rel/deploy/remote_deploy.sh' '$ENV_NAME' '$rel'"
+          ssh -i ~/.ssh/id_deploy "deploy@$SSH_HOST" \
+            "API_BASE='$base' API_SERVICE='$svc' bash '$base/releases/$rel/deploy/remote_deploy.sh' '$ENV_NAME' '$rel'"
+
+      - name: Public health check
+        env:
+          API_URL: ${{ vars.API_URL }}            # e.g. https://api.rideeverest.com
+        run: |
+          : "${API_URL:?variable API_URL is not set}"
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL/health" || true)
+            [ "$code" = "200" ] && { echo "API /health responded 200"; exit 0; }
+            sleep 3
+          done
+          echo "::error::API /health responded $code. The server rolled itself back if the local check failed; check journalctl on the VPS."
+          exit 1

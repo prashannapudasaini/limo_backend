@@ -5,7 +5,8 @@
 #   .venv/bin/python -m scripts.db_migrate down --steps 1   from the release folder,
 # or restore the matching dump from backups/ with pg_restore.
 set -euo pipefail
-BASE="/srv/everest-api/$1"
+BASE="${API_BASE:-/srv/everest-api/$1}"
+SERVICE="${API_SERVICE:-everest-api@$1}"
 CUR="$(readlink -f "$BASE/current")"
 TARGET="${2:+$BASE/releases/$2}"
 if [ -z "$TARGET" ]; then
@@ -13,5 +14,5 @@ if [ -z "$TARGET" ]; then
 fi
 [ -d "$TARGET" ] || { echo "no release to roll back to"; exit 1; }
 ln -sfn "$TARGET" "$BASE/current.tmp" && mv -T "$BASE/current.tmp" "$BASE/current"
-sudo /bin/systemctl restart "everest-api@$1"
+sudo /bin/systemctl restart "$SERVICE"
 echo "now running $(basename "$TARGET")"
