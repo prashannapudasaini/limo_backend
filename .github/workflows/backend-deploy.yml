@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 20
     environment: ${{ inputs.environment || 'production' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Upload release and run the deploy script
         env:
