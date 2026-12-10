@@ -30,7 +30,8 @@ def parse_time(val: Any) -> Optional[time_type]:
             except Exception:
                 continue
     return None
-from backend.db import fetch_all, fetch_one
+from backend.db import fetch_all, fetch_one, execute
+from backend.utils.gratuity_checkout import create_gratuity_session
 from backend.utils.logger import log_activity
 from backend.utils.email import send_business_notification_email, send_customer_confirmation_email
 from backend.utils.notifications import notify, NEW_BOOKING, GRATUITY
@@ -497,9 +498,11 @@ def _build_receipt_payload(row: Dict[str, Any], gratuity_row: Optional[Dict[str,
         gratuity_ref = None
         gratuity_status = "recorded" if gratuity_amt > 0 else "none"
 
-    card_gratuity = gratuity_amt if gratuity_method == "card" else 0.0
+    # A card gratuity only counts once Stripe has confirmed it; a pending one is shown but not totalled.
+    counted_amt = gratuity_amt if gratuity_status in ("paid", "recorded") else 0.0
+    card_gratuity = counted_amt if gratuity_method == "card" else 0.0
     total_card_charged = round(total_company_charges + card_gratuity, 2)
-    total_combined = round(total_company_charges + gratuity_amt, 2)
+    total_combined = round(total_company_charges + counted_amt, 2)
 
     return {
         "reference_code": row.get("reference_code"),
@@ -541,6 +544,7 @@ async def get_gratuities_summary(current_user: dict = Depends(require_staff)):
         SELECT g.*, b.reference_code, b.full_name, b.pickup_date::text AS pickup_date, b.transportation_fare
         FROM driver_gratuities g
         JOIN bookings b ON b.id = g.booking_id
+        WHERE g.payment_status IN ('paid', 'recorded')
         ORDER BY g.created_at DESC;
     """)
     total_driver_gratuities = round(sum(float(r.get("gratuity_amount") or 0) for r in rows), 2)
@@ -561,7 +565,7 @@ async def get_booking_receipt(id: str, user: Optional[Dict[str, Any]] = Depends(
     row = await fetch_one(sql, *params)
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
-    grat_row = await fetch_one("SELECT * FROM driver_gratuities WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 1;", row["id"])
+    grat_row = await fetch_one("SELECT * FROM driver_gratuities WHERE booking_id = $1 AND payment_status <> 'cancelled' ORDER BY created_at DESC LIMIT 1;", row["id"])
     payload = _build_receipt_payload(row, grat_row)
     if not staff:
         payload.pop("email", None)
@@ -586,6 +590,15 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Post-trip gratuity is only available after the trip has been marked as Completed."
         )
+
+    # A card checkout the customer abandoned (Stripe sessions are set to expire after 30 minutes)
+    # must not block a new attempt forever.
+    await execute(
+        "UPDATE driver_gratuities SET payment_status = 'cancelled' "
+        "WHERE booking_id = $1 AND payment_status = 'pending' AND payment_method = 'card' "
+        "AND created_at < now() - interval '35 minutes';",
+        current["id"],
+    )
 
     # Security check 2: Prevent duplicate gratuity payments
     existing_grat = await fetch_one(
@@ -645,12 +658,17 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
     # A card gratuity is only an intent until a verified Stripe webhook confirms payment.
     grat_status = "pending" if normalized_method == "card" else "recorded"
 
+    checkout = None
+    if normalized_method == "card":
+        # Created from the stored fare and the validated amount; the customer approves on Stripe.
+        checkout = create_gratuity_session(current, gratuity_amt, grat_ref)
+
     grat_row = await fetch_one(
         """
         INSERT INTO driver_gratuities (
             booking_id, driver_id, gratuity_amount, gratuity_type, gratuity_percentage,
-            payment_method, payment_status, payment_reference, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+            payment_method, payment_status, payment_reference, stripe_session_id, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP)
         RETURNING *;
         """,
         current["id"],
@@ -660,8 +678,21 @@ async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
         gratuity_pct,
         "cash" if normalized_method == "cash_to_driver" else normalized_method,
         grat_status,
-        grat_ref
+        grat_ref,
+        checkout["id"] if checkout else None,
     )
+
+    if normalized_method == "card":
+        # Booking gratuity fields stay untouched until the webhook confirms payment.
+        await log_activity(
+            "Post-Trip Gratuity Started",
+            f"{current['reference_code']}: card gratuity ${gratuity_amt:.2f} awaiting Stripe confirmation (ref {grat_ref})",
+        )
+        payload = _build_receipt_payload(current, grat_row)
+        payload.pop("email", None)
+        payload.pop("phone", None)
+        payload["checkout_url"] = checkout["url"]
+        return payload
 
     # The booking's fare, payment_status and total_charged are NOT changed here:
     # a gratuity submission is not proof of payment.

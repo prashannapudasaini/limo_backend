@@ -12,48 +12,57 @@ class ChatRequest(BaseModel):
     sessionId: Optional[str] = None
     history: Optional[List[Any]] = None
 
+PHONE = "(929) 403-7867"
+
+
 def generate_concierge_reply(user_message: str) -> str:
     msg = (user_message or "").lower()
 
-    if any(k in msg for k in ["airport", "flight", "terminal", "mdt", "phl", "jfk", "ewr", "iad", "bwi"]):
+    if any(k in msg for k in ["tip", "gratuity"]):
         return (
-            "Everest Executive Limousine specializes in prompt, seamless airport transfers across "
-            "Harrisburg International (MDT), Philadelphia (PHL), Newark Liberty (EWR), JFK, LaGuardia (LGA), "
-            "BWI, and Washington Dulles (IAD). We include commercial flight tracking and professional "
-            "baggage claim meet & greet. Would you like to reserve an airport transfer online now at our booking page?"
+            "Gratuity is always optional. After your trip is completed you can choose 15%, 18%, 20%, 25%, a custom "
+            "amount, or no gratuity, and pay by card online or give cash directly to your chauffeur. It is never "
+            "charged automatically and is kept separate from the transportation fare."
+        )
+
+    if any(k in msg for k in ["airport", "flight", "terminal", "mdt", "phl", "jfk", "lga", "ewr", "iad", "dca", "bwi"]):
+        return (
+            "Everest Executive Limo LLC provides private SUV transfers to Harrisburg (MDT), Philadelphia (PHL), JFK, "
+            "LaGuardia (LGA), Newark (EWR), Baltimore/Washington (BWI) and Washington National (DCA). Share your airline "
+            "and flight number when you book and we will plan your pickup around it. You can see your fare on our "
+            "booking page before you confirm."
         )
 
     if any(k in msg for k in ["price", "rate", "cost", "quote", "how much"]):
         return (
-            "Our executive chauffeured services start from $195 flat rate for regional airport transfers, "
-            "with hourly executive charters from $115/hr (3-hour minimum). Final rates include all amenities "
-            "and professional chauffeur service. You can receive an instant quote by choosing your route on "
-            "our online booking form or calling Dispatch at +1 (717) 555-0199."
+            "Our 2025 Lincoln Navigator L is $125 per hour with a 3-hour minimum, billed in 30-minute increments after "
+            "that. Travel time to and from our garage is charged. Tolls, parking and applicable fees are not included. "
+            "Airport and long-distance fares are quoted up front on our booking page. Gratuity is optional."
         )
 
-    if any(k in msg for k in ["fleet", "car", "vehicle", "suv", "sedan", "sprinter"]):
+    if any(k in msg for k in ["fleet", "car", "vehicle", "suv", "sedan", "sprinter", "navigator"]):
         return (
-            "Our immaculate executive fleet includes Executive Luxury Sedans (Lincoln Continental / Genesis G90, up to 3 passengers), "
-            "Luxury SUVs (Cadillac Escalade ESV / Lincoln Navigator L, up to 6 passengers), and Ultra-Luxury Jet Sprinter Vans (up to 14 passengers). "
-            "Every vehicle features acoustic privacy glass, chilled bottled water, Wi-Fi, and executive legroom."
+            "We operate a black 2025 Lincoln Navigator L, a full-size luxury SUV seating up to six passengers, driven by "
+            "a professional chauffeur."
         )
 
-    if any(k in msg for k in ["contact", "phone", "call", "number", "dispatch", "email"]):
+    if any(k in msg for k in ["contact", "phone", "call", "number", "email"]):
         return (
-            "Our 24/7 Executive Dispatch line is directly reachable at +1 (717) 555-0199, and our team monitors "
-            "reservations@everestlimo.com around the clock for executive and corporate reservations."
+            f"You can reach us at {PHONE} or send a message from our Contact page. We will reply as soon as we can."
         )
 
     if any(k in msg for k in ["book", "reserve", "schedule", "hire"]):
         return (
-            "You can submit your reservation directly through our online booking page (/book-now). Simply select your journey type, "
-            "pickup date, time, and vehicle preference, and our dispatch desk will confirm your itinerary immediately with a formal email confirmation."
+            "You can reserve on our booking page: enter pickup, destination, date and time, review the price, then tap "
+            "Book My Ride. We take advance reservations and confirm every booking by email."
         )
 
     return (
-        "Welcome to Everest Executive Limousine. We provide premier executive black car and chauffeur service throughout "
-        "Pennsylvania, New York, New Jersey, Maryland, and Washington D.C. How may our concierge team assist your travel plans today?"
+        "Welcome to Everest Executive Limo LLC. We provide private luxury SUV transportation across Pennsylvania, with "
+        "airport and long-distance service to New York, New Jersey, Maryland and Washington D.C. How can we help with "
+        "your trip?"
     )
+
 
 @router.post("")
 @router.post("/")
@@ -104,6 +113,6 @@ async def chat_with_concierge(req: ChatRequest, request: Request):
     except Exception as e:
         print(f"[Chat Error] {e}")
         return {
-            "reply": "Welcome to Everest Executive Limousine. For immediate chauffeured bookings and 24/7 dispatch assistance, please call +1 (717) 555-0199 or submit an itinerary on our booking page.",
+            "reply": f"Welcome to Everest Executive Limo LLC. To reserve a ride, please call {PHONE} or use our booking page.",
             "sessionId": session_id
         }

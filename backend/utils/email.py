@@ -63,7 +63,7 @@ def _send_smtp_sync(to_email: str, subject: str, html_content: str):
         return False, str(err)
 
 async def send_business_notification_email(booking: Dict[str, Any]):
-    recipient = "202322abl@gmail.com"
+    recipient = settings.BUSINESS_NOTIFY_EMAIL
     ref = booking.get("reference_code", "EEL-BOOKING")
     subject = f"[NEW REQUEST] {ref} — {booking.get('full_name')} ({booking.get('service_type')})"
     
@@ -130,8 +130,43 @@ async def send_customer_confirmation_email(booking: Dict[str, Any]):
     success, err = await asyncio.to_thread(_send_smtp_sync, recipient, subject, html)
     await record_email_log(booking.get("id"), recipient, "customer_confirmation", subject, "sent" if success else "queued_dev", err)
 
+async def send_gratuity_thanks_email(booking: Dict[str, Any], amount: float, method_label: str = "card"):
+    """Thank-you note after a confirmed gratuity. Fare and gratuity are listed separately."""
+    recipient = booking.get("email")
+    if not recipient:
+        return
+    ref = booking.get("reference_code", "")
+    subject = f"Thank you for your gratuity — {ref} | Everest Executive Limo LLC"
+    fare = float(booking.get("transportation_fare") or booking.get("final_price") or booking.get("estimated_quote") or 0.0)
+    site = (settings.allowed_origins[0] if settings.allowed_origins else "https://rideeverest.com")
+    link = f"{site}/trip-complete/{ref}"
+    html = f"""
+    <!DOCTYPE html>
+    <html><head><meta charset="utf-8"></head>
+    <body style="margin:0;padding:24px;background:#0B0B0C;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F7F5F0;">
+      <div style="max-width:600px;margin:0 auto;background:#151517;border:1px solid #C5A46D;border-radius:12px;overflow:hidden;">
+        <div style="padding:28px 32px;background:#1D1D20;text-align:center;border-bottom:1px solid rgba(197,164,109,0.3);">
+          <h1 style="margin:0;font-size:22px;color:#FFFFFF;">Thank you</h1>
+          <p style="margin:6px 0 0 0;color:#A7A5A0;font-size:13px;">Reference: <strong style="color:#C5A46D;">{_esc(ref)}</strong></p>
+        </div>
+        <div style="padding:24px 32px;">
+          <p>Dear {_esc(booking.get('full_name'))},</p>
+          <p>Your {_esc(method_label)} gratuity was received and goes to your chauffeur. Thank you.</p>
+          <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
+            <tr><td style="padding:6px 0;color:#A7A5A0;">Company fare</td><td style="padding:6px 0;text-align:right;">${fare:,.2f}</td></tr>
+            <tr><td style="padding:6px 0;color:#A7A5A0;">Driver gratuity (separate charge)</td><td style="padding:6px 0;text-align:right;">${amount:,.2f}</td></tr>
+          </table>
+          <p><a href="{_esc(link)}" style="color:#C5A46D;">View your receipt</a></p>
+        </div>
+      </div>
+    </body></html>
+    """
+    success, err = await asyncio.to_thread(_send_smtp_sync, recipient, subject, html)
+    await record_email_log(booking.get("id"), recipient, "gratuity_thanks", subject, "sent" if success else "queued_dev", err)
+
+
 async def send_contact_notification_email(contact: Dict[str, Any]):
-    recipient = "202322abl@gmail.com"
+    recipient = settings.BUSINESS_NOTIFY_EMAIL
     subject = f"[NEW CONTACT MESSAGE] {contact.get('subject') or 'General Inquiry'} — {contact.get('name')}"
 
     html = f"""

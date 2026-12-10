@@ -130,7 +130,7 @@ async def calculate_instant_quote(data: Dict[str, Any]):
         combined = f"{pickup} {dropoff}".lower()
         for code, keyword in [("JFK","jfk"),("LGA","lga"),("LGA","laguardia"),("EWR","ewr"),("EWR","newark"),
                                ("PHL","phl"),("PHL","philadelphia"),("BWI","bwi"),("BWI","baltimore"),
-                               ("IAD","iad"),("IAD","dulles"),("MDT","mdt"),("MDT","harrisburg")]:
+                               ("IAD","iad"),("IAD","dulles"),("DCA","dca"),("DCA","reagan"),("MDT","mdt"),("MDT","harrisburg")]:
             if keyword in combined:
                 airport_row = await fetch_one("SELECT * FROM airports WHERE code = $1 LIMIT 1;", code)
                 if airport_row:
