@@ -204,7 +204,10 @@ async def create_booking(data: Dict[str, Any], request: Request, user: Optional[
     else:
         # Public submissions: never trust client-supplied money, status or staff fields.
         server_quote = await _server_quote_for_public_booking(data, trip_type)
-        estimated_val = server_quote["estimated_total"] if server_quote else None
+        if "stretch" in str(data.get("vehicle_preference") or "").lower():
+            # The stretch limousine is priced per event by staff; the SUV formula does not apply.
+            server_quote = {"custom_quote": True, "vehicle": "stretch_limousine"}
+        estimated_val = server_quote.get("estimated_total") if server_quote else None
         final_val = None
         transport_fare = estimated_val
         quote_breakdown_json = json.dumps(server_quote or {})

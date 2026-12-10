@@ -253,6 +253,21 @@ def test_stripe_webhook_is_idempotent(client, db):
     assert db("SELECT count(*) AS n FROM notifications WHERE event_key='stripe:evt_test_123'")[0]["n"] == 1
 
 
+# ------------------------------------------------------------------ stretch limousine
+def test_stretch_limo_booking_is_custom_quote(client, db):
+    r = client.post("/api/bookings", json={
+        "full_name": "Wes Wedding", "email": "wes@example.com", "phone": "717-555-0142",
+        "pickup_location": "Hershey Hotel", "dropoff_location": "Lancaster venue",
+        "pickup_date": str(TODAY + timedelta(days=30)), "pickup_time": "15:00", "passengers": 8,
+        "service_type": "Weddings", "trip_type": "one_way",
+        "vehicle_preference": "Cadillac Escalade Stretch Limousine", "estimated_quote": 1,
+    })
+    assert r.status_code == 201, r.text
+    row = db("SELECT estimated_quote, transportation_fare, vehicle_preference FROM bookings WHERE reference_code=$1", r.json()["reference_code"])[0]
+    assert row["estimated_quote"] is None and row["transportation_fare"] is None
+    assert row["vehicle_preference"] == "Cadillac Escalade Stretch Limousine"
+
+
 # ------------------------------------------------------------------ card gratuity
 def test_card_gratuity_checkout_and_webhook(client, db):
     from backend.config import settings

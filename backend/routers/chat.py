@@ -40,9 +40,10 @@ def generate_concierge_reply(user_message: str) -> str:
             "Airport and long-distance fares are quoted up front on our booking page. Gratuity is optional."
         )
 
-    if any(k in msg for k in ["fleet", "car", "vehicle", "suv", "sedan", "sprinter", "navigator"]):
+    if any(k in msg for k in ["fleet", "car", "vehicle", "suv", "sedan", "sprinter", "navigator", "limo", "stretch", "escalade", "wedding"]):
         return (
-            "We operate a black 2025 Lincoln Navigator L, a full-size luxury SUV seating up to six passengers, driven by "
+            "We offer a black 2025 Lincoln Navigator L, a full-size luxury SUV for up to six passengers, and a Cadillac "
+            "Escalade stretch limousine for up to eight guests for weddings and events (custom quote). Both are driven by "
             "a professional chauffeur."
         )
 
