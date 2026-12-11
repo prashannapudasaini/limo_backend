@@ -23,8 +23,8 @@ async def record_email_log(booking_id: Any, recipient_email: str, email_type: st
     try:
         await execute(
             """
-            INSERT INTO sent_emails_log (booking_id, recipient_email, email_type, subject, status, error_message, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP);
+            INSERT INTO sent_emails_log (booking_id, recipient_email, email_type, subject, status, error_message)
+            VALUES ($1, $2, $3, $4, $5, $6);
             """,
             int(booking_id) if booking_id and str(booking_id).isdigit() else None,
             recipient_email,
@@ -214,4 +214,55 @@ async def send_password_reset_email(to_email: str, full_name: str, reset_link: s
     """
     success, err = await asyncio.to_thread(_send_smtp_sync, to_email, subject, html)
     await record_email_log(None, to_email, "password_reset", subject, "sent" if success else "queued_dev", err)
+    return success
+
+
+def _simple_email(title: str, body_html: str) -> str:
+    return f"""
+    <!DOCTYPE html>
+    <html><head><meta charset="utf-8"></head>
+    <body style="margin:0;padding:24px;background:#0B0B0C;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F7F5F0;">
+      <div style="max-width:520px;margin:0 auto;background:#151517;border:1px solid #C5A46D;border-radius:12px;padding:28px;">
+        <h1 style="margin:0 0 12px 0;font-size:20px;font-weight:600;color:#FFFFFF;">{_esc(title)}</h1>
+        {body_html}
+        <p style="margin:20px 0 0 0;font-size:12px;color:#A7A5A0;">Everest Executive Limo LLC · (929) 403-7867</p>
+      </div>
+    </body></html>
+    """
+
+
+async def send_customer_verification_email(to_email: str, full_name: str, code: str) -> bool:
+    subject = f"{code} is your Everest Executive Limo verification code"
+    html = _simple_email("Verify your email", f"""
+        <p style="font-size:14px;line-height:1.5;">Hello {_esc(full_name)}, enter this code to verify your email address:</p>
+        <p style="font-size:30px;letter-spacing:8px;font-weight:700;color:#C5A46D;margin:16px 0;">{_esc(code)}</p>
+        <p style="font-size:13px;color:#A7A5A0;line-height:1.5;">The code expires in 15 minutes. If you did not create an account, ignore this email.</p>
+    """)
+    success, err = await asyncio.to_thread(_send_smtp_sync, to_email, subject, html)
+    await record_email_log(None, to_email, "customer_verify", "Customer verification code", "sent" if success else "queued_dev", err)
+    return success
+
+
+async def send_customer_reset_email(to_email: str, full_name: str, reset_link: str) -> bool:
+    subject = "Reset your Everest Executive Limo password"
+    html = _simple_email("Reset your password", f"""
+        <p style="font-size:14px;line-height:1.5;">Hello {_esc(full_name)}, use the button below to choose a new password. The link works once and expires in 30 minutes.</p>
+        <p style="margin:20px 0;"><a href="{_esc(reset_link)}" style="display:inline-block;background:#C5A46D;color:#0B0B0C;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600;">Choose a new password</a></p>
+        <p style="font-size:13px;color:#A7A5A0;line-height:1.5;">If you did not ask for this, ignore this email. Your password stays the same.</p>
+    """)
+    success, err = await asyncio.to_thread(_send_smtp_sync, to_email, subject, html)
+    await record_email_log(None, to_email, "customer_reset", subject, "sent" if success else "queued_dev", err)
+    return success
+
+
+async def send_customer_account_exists_email(to_email: str, full_name: str, login_link: str) -> bool:
+    """Sent instead of an error when someone registers with an existing email (no account enumeration)."""
+    subject = "You already have an Everest Executive Limo account"
+    html = _simple_email("You already have an account", f"""
+        <p style="font-size:14px;line-height:1.5;">Hello {_esc(full_name)}, someone tried to create a new account with this email. You already have one.</p>
+        <p style="margin:20px 0;"><a href="{_esc(login_link)}" style="display:inline-block;background:#C5A46D;color:#0B0B0C;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600;">Sign in</a></p>
+        <p style="font-size:13px;color:#A7A5A0;line-height:1.5;">Forgot your password? Use "Forgot password" on the sign-in page. If this was not you, no action is needed.</p>
+    """)
+    success, err = await asyncio.to_thread(_send_smtp_sync, to_email, subject, html)
+    await record_email_log(None, to_email, "customer_exists", subject, "sent" if success else "queued_dev", err)
     return success

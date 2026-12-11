@@ -8,6 +8,8 @@ from backend.config import settings
 from backend.db import init_db_pool, close_db_pool
 from backend.routers import (
     auth,
+    customer_auth,
+    zelle,
     stats,
     bookings,
     fleet,
@@ -85,6 +87,8 @@ api_router.include_router(payments.router)
 api_router.include_router(notifications.router)
 api_router.include_router(admin_ops.router)
 api_router.include_router(reviews.router)
+api_router.include_router(customer_auth.router)
+api_router.include_router(zelle.router)
 
 app.include_router(api_router)
 

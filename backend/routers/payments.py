@@ -1,6 +1,8 @@
 import json
-from fastapi import APIRouter, HTTPException, Request, status
-from typing import Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Dict, Any, Optional
+from backend.dependencies import get_optional_user, is_staff
+from backend.utils.customer_auth import get_optional_customer, csrf_protect
 from backend.config import settings
 import asyncpg
 from backend.db import fetch_one, execute
@@ -44,7 +46,9 @@ def _compute_server_booking_total(booking: Dict[str, Any]) -> float:
 
 
 @router.post("/create-checkout-session")
-async def create_checkout_session(data: Dict[str, Any]):
+async def create_checkout_session(data: Dict[str, Any], request: Request,
+                                  user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+                                  customer: Optional[Dict[str, Any]] = Depends(get_optional_customer)):
     """
     Create a tokenized payment session for a booking's company transportation charges.
     Raw card numbers and CVV values are never accepted or stored.
@@ -62,14 +66,14 @@ async def create_checkout_session(data: Dict[str, Any]):
             detail="Booking reference_code is required.",
         )
 
-    booking = await fetch_one(
-        "SELECT * FROM bookings WHERE reference_code = $1 LIMIT 1;", ref_code
-    )
-    if not booking:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Booking reservation not found.",
-        )
+    if not is_staff(user):
+        await csrf_protect(request)
+        if customer and not customer["email_verified"]:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Please verify your email address before paying.")
+    from backend.routers.bookings import load_booking_for
+    booking = await load_booking_for(ref_code, user, customer)
+    if str(booking.get("payment_status") or "").lower() == "paid":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This booking is already paid.")
 
     amount_usd = _compute_server_booking_total(booking)
     if amount_usd <= 0:

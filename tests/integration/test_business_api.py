@@ -90,6 +90,31 @@ def login(client, email, password=PW):
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
+XHR = {"X-Requested-With": "XMLHttpRequest"}
+CUSTOMER_PW = "a long and private passphrase 42"
+
+
+def sign_in_customer(client, email, name="Test Customer", phone="717-555-0123"):
+    """Register and verify a customer through the real endpoints; leaves the session cookie on the client."""
+    import backend.routers.customer_auth as cust_mod
+    from backend.config import settings
+    from backend.utils.rate_limiter import rate_limiter
+    rate_limiter._store.clear()
+    client.cookies.clear()
+    codes = {}
+
+    async def fake_send(to, full_name, code):
+        codes["code"] = code
+        return True
+
+    with patch.object(cust_mod, "send_customer_verification_email", fake_send), patch.object(settings, "CHECK_BREACHED_PASSWORDS", False):
+        r = client.post("/api/customer/register", json={"full_name": name, "email": email, "phone": phone, "password": CUSTOMER_PW}, headers=XHR)
+        assert r.status_code == 202, r.text
+        r = client.post("/api/customer/verify-email", json={"email": email, "code": codes["code"]}, headers=XHR)
+        assert r.status_code == 200, r.text
+    return XHR
+
+
 def add_booking(run, name, email, d, t, status="Confirmed", fare=200, **kw):
     cols = {"full_name": name, "email": email, "phone": "717-555-0100", "pickup_location": "MDT", "dropoff_location": "Hershey",
             "pickup_date": d, "pickup_time": t, "status": status, "final_price": fare, "service_type": "Airport Transfer", **kw}
@@ -116,7 +141,8 @@ def test_role_gates(client, db):
 def test_public_booking_and_contact_create_notifications(client, db):
     adm = login(client, "admin@test.dev")
     before = client.get("/api/notifications/summary", headers=adm).json()["unread_by_type"].get("new_booking", 0)
-    r = client.post("/api/bookings", json={
+    xhr = sign_in_customer(client, "nina@example.com", "Nina Public")
+    r = client.post("/api/bookings", headers=xhr, json={
         "full_name": "Nina Public", "email": "nina@example.com", "phone": "717-555-0199",
         "pickup_location": "Harrisburg International (MDT)", "dropoff_location": "Hershey Hotel",
         "pickup_date": str(TODAY + timedelta(days=10)), "pickup_time": "09:30", "passengers": 2,
@@ -255,7 +281,8 @@ def test_stripe_webhook_is_idempotent(client, db):
 
 # ------------------------------------------------------------------ stretch limousine
 def test_stretch_limo_booking_is_custom_quote(client, db):
-    r = client.post("/api/bookings", json={
+    xhr = sign_in_customer(client, "wes@example.com", "Wes Wedding")
+    r = client.post("/api/bookings", headers=xhr, json={
         "full_name": "Wes Wedding", "email": "wes@example.com", "phone": "717-555-0142",
         "pickup_location": "Hershey Hotel", "dropoff_location": "Lancaster venue",
         "pickup_date": str(TODAY + timedelta(days=30)), "pickup_time": "15:00", "passengers": 8,
@@ -276,6 +303,7 @@ def test_card_gratuity_checkout_and_webhook(client, db):
     import datetime as _dt
     bk = add_booking(db, "Gale Tipper", "gale@example.com", TODAY - timedelta(days=1), _dt.time(10, 0), status="Completed", fare=400)
     ref = bk["reference_code"]
+    xhr = sign_in_customer(client, "gale@example.com", "Gale Tipper")
     sent = []
 
     async def fake_email(booking, amount, method_label="card"):
@@ -287,7 +315,7 @@ def test_card_gratuity_checkout_and_webhook(client, db):
 
     import backend.routers.payments as pay_mod
     with patch.object(bk_mod, "create_gratuity_session", fake_session), patch.object(pay_mod, "send_gratuity_thanks_email", fake_email):
-        r = client.post(f"/api/bookings/{ref}/gratuity", json={"gratuity_method": "card", "gratuity_percentage": 20, "transportation_fare": 1})
+        r = client.post(f"/api/bookings/{ref}/gratuity", headers=xhr, json={"gratuity_method": "card", "gratuity_percentage": 20, "transportation_fare": 1})
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["checkout_url"].startswith("https://checkout.stripe.test/")
@@ -295,7 +323,7 @@ def test_card_gratuity_checkout_and_webhook(client, db):
         # Nothing is counted or written to the booking until Stripe confirms.
         assert body["total_combined_receipt"] == body["total_company_charges"] == 400.0
         assert float(db("SELECT coalesce(gratuity_amount,0) AS g FROM bookings WHERE id=$1", bk["id"])[0]["g"]) == 0.0
-        assert client.post(f"/api/bookings/{ref}/gratuity", json={"gratuity_method": "cash", "gratuity_percentage": 15}).status_code == 409
+        assert client.post(f"/api/bookings/{ref}/gratuity", headers=xhr, json={"gratuity_method": "cash", "gratuity_percentage": 15}).status_code == 409
 
         event = {"id": "evt_grat_1", "type": "checkout.session.completed", "data": {"object": {
             "id": "cs_grat_1", "payment_intent": "pi_grat_1", "amount_total": 8000, "currency": "usd", "payment_status": "paid",
@@ -328,8 +356,9 @@ def test_card_gratuity_expired_session_frees_the_trip(client, db):
     secret = "whsec_test_" + "z" * 24
     bk = add_booking(db, "Ed Expire", "ed@example.com", TODAY - timedelta(days=1), _dt.time(11, 0), status="Completed", fare=300)
     ref = bk["reference_code"]
+    xhr = sign_in_customer(client, "ed@example.com", "Ed Expire")
     with patch.object(bk_mod, "create_gratuity_session", lambda b, a, g: {"id": "cs_grat_2", "url": "https://checkout.stripe.test/x"}):
-        assert client.post(f"/api/bookings/{ref}/gratuity", json={"gratuity_method": "card", "gratuity_percentage": 18}).status_code == 200
+        assert client.post(f"/api/bookings/{ref}/gratuity", headers=xhr, json={"gratuity_method": "card", "gratuity_percentage": 18}).status_code == 200
     payload = json.dumps({"id": "evt_grat_2", "type": "checkout.session.expired", "data": {"object": {
         "id": "cs_grat_2", "metadata": {"reference_code": ref, "payment_scope": "driver_gratuity"}}}})
     t = int(time.time())
@@ -338,7 +367,7 @@ def test_card_gratuity_expired_session_frees_the_trip(client, db):
         assert client.post("/api/payments/webhook", content=payload, headers={"stripe-signature": f"t={t},v1={sig}", "content-type": "application/json"}).status_code == 200
     assert db("SELECT payment_status FROM driver_gratuities WHERE stripe_session_id='cs_grat_2'")[0]["payment_status"] == "cancelled"
     # The customer can choose again, and a cancelled attempt never shows on the receipt.
-    assert client.post(f"/api/bookings/{ref}/gratuity", json={"gratuity_method": "cash", "gratuity_percentage": 20}).status_code == 200
+    assert client.post(f"/api/bookings/{ref}/gratuity", headers=xhr, json={"gratuity_method": "cash", "gratuity_percentage": 20}).status_code == 200
 
 
 # ------------------------------------------------------------------ client IP

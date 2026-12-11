@@ -48,6 +48,18 @@ class Settings(BaseSettings):
 
     PORT: int = int(os.getenv("PORT", "5000"))
 
+    # Customer accounts and sessions (OWASP session management / NIST SP 800-63B).
+    CUSTOMER_PASSWORD_MIN_LENGTH: int = int(os.getenv("CUSTOMER_PASSWORD_MIN_LENGTH", "12"))
+    CUSTOMER_SESSION_IDLE_MINUTES: int = int(os.getenv("CUSTOMER_SESSION_IDLE_MINUTES", "60"))
+    CUSTOMER_SESSION_ABSOLUTE_HOURS: int = int(os.getenv("CUSTOMER_SESSION_ABSOLUTE_HOURS", "24"))
+    CHECK_BREACHED_PASSWORDS: bool = os.getenv("CHECK_BREACHED_PASSWORDS", "true").lower() == "true"
+
+    # Zelle: customers pay from their own bank app; staff confirm receipt. No Zelle API exists.
+    ZELLE_ENABLED: bool = os.getenv("ZELLE_ENABLED", "true").lower() == "true"
+    ZELLE_DEMO_MODE: bool = os.getenv("ZELLE_DEMO_MODE", "true").lower() == "true"
+    ZELLE_RECIPIENT: str = os.getenv("ZELLE_RECIPIENT", "")
+    ZELLE_RECIPIENT_NAME: str = os.getenv("ZELLE_RECIPIENT_NAME", "Everest Executive Limo LLC")
+
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT.strip().lower() == "production"

@@ -72,3 +72,8 @@ jobs:
           done
           echo "::error::API /health responded $code. The server rolled itself back if the local check failed; check journalctl on the VPS."
           exit 1
+
+      - name: Post-deploy smoke test (read-only)
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: bash deploy/smoke_test.sh "$API_URL"

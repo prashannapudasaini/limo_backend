@@ -38,6 +38,7 @@ from backend.utils.notifications import notify, NEW_BOOKING, GRATUITY
 from backend.utils.references import generate_reference_code
 from backend.utils.rate_limiter import rate_limiter, get_client_ip
 from backend.routers.pricing import calculate_instant_quote
+from backend.utils.customer_auth import get_optional_customer, csrf_protect
 import asyncio
 
 # Fields a public (anonymous) caller may see for a booking looked up by its
@@ -107,7 +108,7 @@ async def get_bookings(
                duration_hours, quote_breakdown, payment_method, payment_status, transportation_fare,
                billable_hours, garage_travel_charge, tolls_amount, parking_amount, additional_fees, payment_reference,
                gratuity_percentage, gratuity_amount, gratuity_method, gratuity_submitted_at, total_charged,
-               created_at, updated_at
+               zelle_confirmation, zelle_reported_at, customer_id, created_at, updated_at
         FROM bookings
         WHERE 1=1
     """
@@ -131,6 +132,31 @@ async def get_bookings(
 
     sql += " ORDER BY created_at DESC;"
     return await fetch_all(sql, *params)
+
+
+async def load_booking_for(ref: str, user: Optional[Dict[str, Any]], customer: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Staff see any booking. A customer sees only their own; everyone else gets 404 or 401."""
+    staff = is_staff(user)
+    is_numeric = ref.isdigit()
+    if not staff and not customer:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please sign in to view this booking.")
+    if is_numeric and not staff:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
+    row = await fetch_one(sql, *([int(ref), ref] if is_numeric else [ref]))
+    if not row:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    if staff:
+        return row
+    owner = row.get("customer_id")
+    if owner is None and customer.get("email_verified") and str(row.get("email") or "").lower() == customer["email"].lower():
+        # Booking made before accounts existed: link it to its verified owner.
+        await execute("UPDATE bookings SET customer_id = $1 WHERE id = $2 AND customer_id IS NULL;", customer["id"], row["id"])
+        owner = customer["id"]
+    if owner != customer["id"]:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    return row
+
 
 async def _server_quote_for_public_booking(data: Dict[str, Any], trip_type: str) -> Optional[Dict[str, Any]]:
     """
@@ -169,7 +195,15 @@ async def _server_quote_for_public_booking(data: Dict[str, Any], trip_type: str)
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 @router.post("/", status_code=status.HTTP_201_CREATED)
-async def create_booking(data: Dict[str, Any], request: Request, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+async def create_booking(data: Dict[str, Any], request: Request, user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+                         customer: Optional[Dict[str, Any]] = Depends(get_optional_customer)):
+    if not is_staff(user):
+        # Customers must be signed in with a verified email to book.
+        await csrf_protect(request)
+        if not customer:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please sign in or create an account to book.")
+        if not customer["email_verified"]:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Please verify your email address before booking.")
     req_fields = ["pickup_location", "dropoff_location", "pickup_date", "pickup_time", "full_name", "email", "phone"]
     for f in req_fields:
         if not data.get(f):
@@ -186,7 +220,7 @@ async def create_booking(data: Dict[str, Any], request: Request, user: Optional[
         # Public submissions: limit volume per client IP.
         await rate_limiter.check(f"booking:{get_client_ip(request)}", max_requests=5, window_seconds=600)
 
-    pay_method = data.get("payment_method") if data.get("payment_method") in ["card", "cash"] else "card"
+    pay_method = data.get("payment_method") if data.get("payment_method") in ["card", "cash", "zelle"] else "card"
 
     if staff_request:
         # Admin manual booking: staff may set prices, status and payment state (audit logged below).
@@ -305,6 +339,10 @@ async def create_booking(data: Dict[str, Any], request: Request, user: Optional[
     if res is None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Unable to allocate a booking reference. Please try again.")
 
+    if not staff_request and customer:
+        await execute("UPDATE bookings SET customer_id = $1 WHERE id = $2;", customer["id"], res["id"])
+        res["customer_id"] = customer["id"]
+
     if staff_request:
         await log_activity(
             "Manual Booking Created",
@@ -332,34 +370,13 @@ async def create_booking(data: Dict[str, Any], request: Request, user: Optional[
     return res
 
 @router.get("/{id}")
-async def get_booking(id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
-    staff = is_staff(user)
-    is_numeric = id.isdigit()
-    if is_numeric and not staff:
-        # Numeric database IDs are enumerable; only signed-in staff may use them.
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
-    sql = f"""
-        SELECT id, uuid, reference_code, status, service_type, trip_type, pickup_location, dropoff_location,
-               pickup_date::text AS pickup_date, pickup_time::text AS pickup_time,
-               return_date::text AS return_date, return_time::text AS return_time,
-               passengers, luggage, vehicle_preference, vehicle_id, airport_code, flight_type, airline, flight_number,
-               flight_date::text AS flight_date, flight_time::text AS flight_time,
-               meet_greet_type, tablet_name, full_name, email, phone, special_requests, customer_notes,
-               booker_name, booker_email, passenger_name, passenger_phone, billing_reference,
-               internal_notes, assigned_chauffeur_id, estimated_quote, final_price, currency,
-               duration_hours, quote_breakdown, payment_method, payment_status, transportation_fare,
-               billable_hours, garage_travel_charge, tolls_amount, parking_amount, additional_fees, payment_reference,
-               gratuity_percentage, gratuity_amount, gratuity_method, gratuity_submitted_at, total_charged,
-               created_at, updated_at
-        FROM bookings
-        WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'}
-        LIMIT 1;
-    """
-    params = [int(id), id] if is_numeric else [id]
-    res = await fetch_one(sql, *params)
-    if not res:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
-    return res if staff else _public_booking_view(res)
+async def get_booking(id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+                      customer: Optional[Dict[str, Any]] = Depends(get_optional_customer)):
+    res = await load_booking_for(id, user, customer)
+    for k in ("pickup_date", "return_date", "flight_date", "pickup_time", "return_time", "flight_time"):
+        if res.get(k) is not None:
+            res[k] = str(res[k])
+    return res if is_staff(user) else _public_booking_view(res)
 
 async def update_booking_handler(id: str, data: Dict[str, Any]):
     is_numeric = id.isdigit()
@@ -558,16 +575,10 @@ async def get_gratuities_summary(current_user: dict = Depends(require_staff)):
     }
 
 @router.get("/{id}/receipt")
-async def get_booking_receipt(id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+async def get_booking_receipt(id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+                              customer: Optional[Dict[str, Any]] = Depends(get_optional_customer)):
     staff = is_staff(user)
-    is_numeric = id.isdigit()
-    if is_numeric and not staff:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
-    sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
-    params = [int(id), id] if is_numeric else [id]
-    row = await fetch_one(sql, *params)
-    if not row:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    row = await load_booking_for(id, user, customer)
     grat_row = await fetch_one("SELECT * FROM driver_gratuities WHERE booking_id = $1 AND payment_status <> 'cancelled' ORDER BY created_at DESC LIMIT 1;", row["id"])
     payload = _build_receipt_payload(row, grat_row)
     if not staff:
@@ -576,16 +587,13 @@ async def get_booking_receipt(id: str, user: Optional[Dict[str, Any]] = Depends(
     return payload
 
 @router.post("/{id}/gratuity")
-async def submit_post_trip_gratuity(id: str, data: Dict[str, Any]):
+async def submit_post_trip_gratuity(id: str, data: Dict[str, Any], request: Request,
+                                    customer: Optional[Dict[str, Any]] = Depends(get_optional_customer)):
+    await csrf_protect(request)
     if id.isdigit():
         # Public endpoint: bookings are addressed by reference code only.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
-    is_numeric = False
-    sql = f"SELECT * FROM bookings WHERE {'id = $1::bigint OR reference_code = $2' if is_numeric else 'reference_code = $1'} LIMIT 1;"
-    params = [int(id), id] if is_numeric else [id]
-    current = await fetch_one(sql, *params)
-    if not current:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking reservation not found.")
+    current = await load_booking_for(id, None, customer)
 
     # Security check 1: Only allow gratuity on Completed trips
     if str(current.get("status") or "").strip().lower() != "completed":

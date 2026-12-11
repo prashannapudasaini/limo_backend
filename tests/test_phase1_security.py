@@ -301,7 +301,7 @@ def test_c8_gratuity_numeric_id_requires_staff(client):
         "/api/bookings/99/gratuity",
         json={"gratuity_percentage": 20, "gratuity_method": "card"},
     )
-    assert resp.status_code in (401, 404), (
+    assert resp.status_code in (401, 403, 404), (
         f"C8 FAIL: gratuity on numeric ID returned {resp.status_code} without auth"
     )
 
